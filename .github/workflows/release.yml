@@ -75,7 +75,7 @@ jobs:
       - name: Build Android APK with Capacitor
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
         run: |
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
             cat << 'EOF' > capacitor.config.json
           {
@@ -87,6 +87,9 @@ jobs:
           fi
           if [ ! -d android ]; then
             npx cap add android
+          fi
+          if [ -d assets ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor '#FFFFFF' --splashBackgroundColor '#08080D'
           fi
           npx cap sync android
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then

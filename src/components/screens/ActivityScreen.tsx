@@ -193,17 +193,23 @@ export function ActivityScreen({
         <button
           type="button"
           onClick={() => onChangePeriodMode(periodMode === 'this_month' ? 'all' : 'this_month')}
-          className="mt-gutter-lg inline-flex items-center gap-gutter-xs text-on-surface-secondary hover:text-on-surface font-body text-body-md cursor-pointer transition-colors"
+          className="mt-gutter-lg inline-flex items-center gap-gutter-xs text-on-surface-secondary hover:text-on-surface font-body text-body-md cursor-pointer transition-colors stretch-row"
         >
           <span>{periodMode === 'this_month' ? 'This month' : 'All recorded'}</span>
           <span className="material-symbols-outlined text-title-sm">keyboard_arrow_down</span>
         </button>
 
-        <h1 className="font-display text-display-lg-mobile text-on-surface tabular-nums mt-gutter-xs">
+        <h1
+          className="font-display text-display-lg-mobile text-on-surface tabular-nums mt-gutter-xs stretch-row"
+          style={{ animationDelay: '40ms' }}
+        >
           {formatINR(displayedExpenses)}
         </h1>
 
-        <div className="inline-flex items-center gap-gutter-xs mt-gutter-xs">
+        <div
+          className="inline-flex items-center gap-gutter-xs mt-gutter-xs stretch-row"
+          style={{ animationDelay: '70ms' }}
+        >
           {deltaPct !== null ? (
             <>
               <span className="w-4 h-4 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center">
@@ -396,7 +402,10 @@ export function ActivityScreen({
           ))}
 
           {groupedTransactions.length === 0 && (
-            <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md glass-card">
+            <div
+              className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md glass-card stretch-row"
+              style={{ animationDelay: '120ms' }}
+            >
               <p className="font-body text-body-md text-on-surface-secondary">
                 {transactions.length === 0
                   ? 'No entries recorded yet. Add your first income or expense.'

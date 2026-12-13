@@ -82,7 +82,7 @@ function loadLocalLedger(): LocalLedgerState {
 
 export default function App() {
   const initialLocal = useMemo(() => loadLocalLedger(), []);
-  const [activeTab, setActiveTab] = useState<TabId>('summary');
+  const [activeTab, setActiveTab] = useState<TabId>('activity');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeConfig>(() => loadSavedTheme());
@@ -552,7 +552,8 @@ export default function App() {
             type="button"
             onClick={() => setQuickAddOpen(true)}
             aria-label="Add Transaction"
-            className="absolute bottom-4 right-4 z-30 w-14 h-14 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+            className="absolute bottom-4 right-4 z-30 w-14 h-14 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer stretch-row"
+            style={{ animationDelay: '180ms' }}
           >
             <SnowBank variant="fab" visible={theme.design.showSnowbanks} />
             <span className="material-symbols-outlined text-headline-md">add</span>
@@ -600,7 +601,10 @@ export default function App() {
         <SplashScreen
           key={splashKey}
           motionDisabled={theme.motion.entranceStyle === 'none' || theme.motion.speedMultiplier === 0}
-          onFinish={() => setShowSplash(false)}
+          onFinish={() => {
+            setShowSplash(false);
+            setAnimReplayKey((k) => k + 1);
+          }}
         />
       )}
     </div>

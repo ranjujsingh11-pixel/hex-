@@ -162,9 +162,10 @@
 }
 
 @keyframes stretchIn {
-  0% { opacity: 0; transform: scaleY(0.84) scaleX(0.96); }
-  65% { opacity: 1; transform: scaleY(1.03) scaleX(1.01); }
-  100% { opacity: 1; transform: scaleY(1) scaleX(1); }
+  0% { opacity: 0; transform: translateY(14px) scaleY(0.76) scaleX(0.95); }
+  58% { opacity: 1; transform: translateY(-2px) scaleY(1.05) scaleX(1.015); }
+  82% { transform: translateY(0) scaleY(0.99) scaleX(1); }
+  100% { opacity: 1; transform: translateY(0) scaleY(1) scaleX(1); }
 }
 
 @keyframes fadeUpIn {
@@ -389,8 +390,9 @@
 }
 
 @keyframes nexBodyEnter {
-  0% { opacity: 0; transform: translateY(20px) scale(0.76); }
-  60% { opacity: 1; transform: translateY(-4px) scale(1.04); }
+  0% { opacity: 0; transform: translateY(24px) scaleY(0.72) scaleX(1.08); }
+  55% { opacity: 1; transform: translateY(-5px) scaleY(1.08) scaleX(0.96); }
+  80% { transform: translateY(1px) scaleY(0.98) scaleX(1.01); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
