@@ -40,9 +40,22 @@ export function AnalyticsScreen({
   const [filter, setFilter] = useState<CashflowFilter>('all');
 
   const seriesPoints = useMemo(() => {
-    const months = HISTORICAL_MONTHS.map((m) =>
-      m.monthKey === '2026-12' ? { ...m, income, expenses } : m
-    );
+    const months = HISTORICAL_MONTHS.map((m) => {
+      if (m.monthKey === '2026-12') {
+        return { ...m, income, expenses };
+      }
+      const extraIncome = transactions
+        .filter((t) => t.monthKey === m.monthKey && t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const extraExpenses = transactions
+        .filter((t) => t.monthKey === m.monthKey && t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0);
+      return {
+        ...m,
+        income: m.income + extraIncome,
+        expenses: m.expenses + extraExpenses,
+      };
+    });
     const maxVal = Math.max(
       ...months.map((m) => Math.max(m.income, m.expenses)),
       112500
@@ -76,9 +89,16 @@ export function AnalyticsScreen({
       expenseLine: expensePath,
       expenseArea: `${expensePath} L 312 130 L 8 130 Z`,
     };
-  }, [income, expenses]);
+  }, [income, expenses, transactions]);
 
-  const novExpenses = 36870;
+  const novExtra = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.monthKey === '2026-11' && t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0),
+    [transactions]
+  );
+  const novExpenses = 36870 + novExtra;
   const savedVsNov = novExpenses - expenses;
   const maxComparison = Math.max(expenses, novExpenses, 1);
   const decWidth = Math.min(100, Math.round((expenses / maxComparison) * 76));

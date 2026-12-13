@@ -72,7 +72,7 @@ app.post('/api/ai/insight', async (req, res) => {
       contents: prompt,
       config: {
         systemInstruction:
-          'You are the concise AI Monthly Summary card inside SpendSense AI, an Indian Rupee (₹) personal finance app. Write exactly ONE crisp, encouraging, data-grounded sentence (max 24 words) summarizing the user’s cashflow, savings rate, or top spending category in plain English. Do not use markdown, bullet points, or emojis.',
+          'You are the concise AI Monthly Summary card inside NEX, an Indian Rupee (₹) personal finance app. Write exactly ONE crisp, encouraging, data-grounded sentence (max 24 words) summarizing the user’s cashflow, savings rate, or top spending category in plain English. Do not use markdown, bullet points, or emojis.',
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     });
@@ -86,6 +86,69 @@ app.post('/api/ai/insight', async (req, res) => {
     res.json({ summary });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to generate AI insight.';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.get('/api/app/update-check', async (req, res) => {
+  try {
+    const rawRepo = typeof req.query.repo === 'string' ? req.query.repo.trim() : '';
+    const repo = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(rawRepo)
+      ? rawRepo
+      : 'ranjujsingh11-pixel/hex-';
+
+    const ghRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'NEX-App-Updater',
+      },
+    });
+
+    if (ghRes.status === 404) {
+      res.json({
+        found: false,
+        repo,
+        latestTag: null,
+        releaseName: null,
+        releaseNotes: '',
+        publishedAt: null,
+        apkUrl: null,
+        releasePageUrl: `https://github.com/${repo}/releases`,
+      });
+      return;
+    }
+
+    if (!ghRes.ok) {
+      res.status(502).json({ error: `GitHub returned status ${ghRes.status}.` });
+      return;
+    }
+
+    const data = (await ghRes.json()) as {
+      tag_name?: string;
+      name?: string;
+      body?: string;
+      published_at?: string;
+      html_url?: string;
+      assets?: Array<{ name?: string; browser_download_url?: string }>;
+    };
+
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const apkAsset = assets.find(
+      (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk')
+    );
+
+    res.json({
+      found: true,
+      repo,
+      latestTag: data.tag_name || null,
+      releaseName: data.name || data.tag_name || null,
+      releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 800) : '',
+      publishedAt: data.published_at || null,
+      apkUrl: apkAsset?.browser_download_url || null,
+      releasePageUrl: data.html_url || `https://github.com/${repo}/releases`,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to check for updates.';
     res.status(500).json({ error: message });
   }
 });
@@ -107,7 +170,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SpendSense AI server listening on port ${PORT}`);
+    console.log(`NEX server listening on port ${PORT}`);
   });
 }
 

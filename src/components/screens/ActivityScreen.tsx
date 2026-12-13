@@ -12,6 +12,8 @@ import { SnowBank } from '../SnowBank';
 interface ActivityScreenProps {
   transactions: TransactionItem[];
   monthlyExpenses: number;
+  periodMode: 'this_month' | 'all';
+  onChangePeriodMode: (mode: 'this_month' | 'all') => void;
   onNavigate: (tab: TabId) => void;
   onOpenQuickAdd: () => void;
   onDeleteTransaction: (tx: TransactionItem) => void;
@@ -27,6 +29,8 @@ const SAMPLE_BAR_HEIGHTS = [28, 42, 18, 34, 56, 22, 44, 88, 30, 46, 0, 0, 0, 0, 
 export function ActivityScreen({
   transactions,
   monthlyExpenses,
+  periodMode,
+  onChangePeriodMode,
   onNavigate,
   onOpenQuickAdd,
   onDeleteTransaction,
@@ -35,9 +39,14 @@ export function ActivityScreen({
 }: ActivityScreenProps) {
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
-  const [periodMode, setPeriodMode] = useState<'this_month' | 'all'>('this_month');
   const [activeBarIdx, setActiveBarIdx] = useState<number | null>(null);
   const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
+
+  const allExpenses = useMemo(
+    () => transactions.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0),
+    [transactions]
+  );
+  const displayedExpenses = periodMode === 'this_month' ? monthlyExpenses : allExpenses;
 
   const novExpenses = 36870;
   const deltaPct = Math.round(((novExpenses - monthlyExpenses) / novExpenses) * 100);
@@ -45,7 +54,9 @@ export function ActivityScreen({
   // Compute 16 day-bucket spend bars across the 31 days of the month
   const dailyBars = useMemo(() => {
     const buckets = new Array<number>(16).fill(0);
-    const expensesOnly = transactions.filter((t) => t.type === 'expense');
+    const expensesOnly = transactions.filter(
+      (t) => t.type === 'expense' && (periodMode === 'all' || t.monthKey === '2026-12')
+    );
     if (expensesOnly.length === 0) {
       return buckets.map((val, idx) => ({
         bucket: idx,
@@ -69,10 +80,12 @@ export function ActivityScreen({
         bucket: idx,
         amount: val,
         pct: fallback,
-        dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} Dec`,
+        dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} ${
+          periodMode === 'this_month' ? 'Dec' : 'day'
+        }`,
       };
     });
-  }, [transactions]);
+  }, [transactions, periodMode]);
 
   const peakBar = useMemo(() => {
     const maxAmt = Math.max(...dailyBars.map((b) => b.amount), 4900);
@@ -175,7 +188,7 @@ export function ActivityScreen({
 
         <button
           type="button"
-          onClick={() => setPeriodMode((p) => (p === 'this_month' ? 'all' : 'this_month'))}
+          onClick={() => onChangePeriodMode(periodMode === 'this_month' ? 'all' : 'this_month')}
           className="mt-gutter-lg inline-flex items-center gap-gutter-xs text-on-surface-secondary hover:text-on-surface font-body text-body-md cursor-pointer transition-colors"
         >
           <span>{periodMode === 'this_month' ? 'This month' : 'All recorded'}</span>
@@ -183,7 +196,7 @@ export function ActivityScreen({
         </button>
 
         <h1 className="font-display text-display-lg-mobile text-on-surface tabular-nums mt-gutter-xs">
-          {formatINR(monthlyExpenses)}
+          {formatINR(displayedExpenses)}
         </h1>
 
         <div className="inline-flex items-center gap-gutter-xs mt-gutter-xs">

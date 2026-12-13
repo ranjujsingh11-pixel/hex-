@@ -9,7 +9,7 @@ import type {
 export const DEFAULT_PROFILE: UserProfileData = {
   uid: 'local_preview',
   displayName: 'Aarav Sharma',
-  email: 'aarav@spendsense.ai',
+  email: 'aarav@nex.app',
   primaryUpi: 'aarav@okaxis',
   monthlyBudget: 55000,
   seededDemo: true,

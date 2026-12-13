@@ -39,7 +39,7 @@ export async function ensureUserProfile(user: {
       const data = snap.data();
       return {
         uid: user.uid,
-        displayName: String(data.displayName || user.displayName || 'SpendSense User'),
+        displayName: String(data.displayName || user.displayName || 'NEX User'),
         email: String(data.email || user.email || ''),
         primaryUpi: String(data.primaryUpi || 'aarav@okaxis'),
         monthlyBudget: Number(data.monthlyBudget) || 55000,
@@ -47,8 +47,8 @@ export async function ensureUserProfile(user: {
       };
     }
 
-    const displayName = sanitizeString(user.displayName || 'SpendSense User', 100) || 'SpendSense User';
-    const email = sanitizeString(user.email || 'user@spendsense.ai', 150) || 'user@spendsense.ai';
+    const displayName = sanitizeString(user.displayName || 'NEX User', 100) || 'NEX User';
+    const email = sanitizeString(user.email || 'user@nex.app', 150) || 'user@nex.app';
     const emailPrefix = email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24) || 'user';
     const primaryUpi = `${emailPrefix}@okaxis`;
 
@@ -93,7 +93,7 @@ export function subscribeUserCollections(
         const d = snap.data();
         callbacks.onProfile({
           uid,
-          displayName: String(d.displayName || 'SpendSense User'),
+          displayName: String(d.displayName || 'NEX User'),
           email: String(d.email || ''),
           primaryUpi: String(d.primaryUpi || 'aarav@okaxis'),
           monthlyBudget: Number(d.monthlyBudget) || 55000,

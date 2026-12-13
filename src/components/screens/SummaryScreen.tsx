@@ -3,6 +3,7 @@ import type { TabId, TransactionItem } from '../../types/finance';
 import type { ThemeColors } from '../../types/theme';
 import { formatINR, formatINRSigned, formatTimeDisplay } from '../../utils/formatters';
 import { mixHex } from '../../utils/themeUtils';
+import { NexLogo } from '../NexLogo';
 
 interface SpendingSlice {
   category: string;
@@ -28,6 +29,7 @@ interface SummaryScreenProps {
   onNavigate: (tab: TabId) => void;
   themeColors: ThemeColors;
   onOpenCustomizer: () => void;
+  onReplaySplash?: () => void;
 }
 
 const CATEGORY_ORDER = [
@@ -73,6 +75,7 @@ export function SummaryScreen({
   onNavigate,
   themeColors,
   onOpenCustomizer,
+  onReplaySplash,
 }: SummaryScreenProps) {
   const [hidden, setHidden] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -139,11 +142,21 @@ export function SummaryScreen({
   return (
     <>
       <header className="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
-        <div className="flex flex-col">
-          <span className="font-label text-label-sm text-neon-lime uppercase tracking-wider">
-            SpendSense AI
-          </span>
-          <h1 className="font-headline text-headline-lg text-on-surface">Summary</h1>
+        <div className="flex items-center gap-gutter-md">
+          <button
+            type="button"
+            onClick={onReplaySplash}
+            aria-label="Replay NEX startup animation"
+            className="shrink-0 rounded-md p-0.5 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          >
+            <NexLogo size={38} />
+          </button>
+          <div className="flex flex-col">
+            <span className="font-label text-label-sm text-neon-lime uppercase tracking-wider">
+              NEX
+            </span>
+            <h1 className="font-headline text-headline-lg text-on-surface">Summary</h1>
+          </div>
         </div>
         <div className="flex items-center gap-gutter-sm">
           <span className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary glass-card">

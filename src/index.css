@@ -358,13 +358,153 @@
   .xmas-santa,
   .snowflake,
   .snowflake-glyph,
-  .nav-tab-active {
-    animation: none;
+  .nav-tab-active,
+  .splash-aura,
+  .splash-wordmark,
+  .splash-tagline,
+  .splash-track,
+  .splash-progress,
+  .splash-skip,
+  .nex-logo-body,
+  .nex-logo-wing,
+  .nex-logo-eye-left,
+  .nex-logo-eye-right,
+  .nex-logo-pupil-left,
+  .nex-logo-pupil-right {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
   .xmas-santa {
     transform: translateX(118px) translateY(0);
     opacity: 0.92;
   }
+}
+
+/* Splash & NEX Logo Intro Animations */
+@keyframes splashAuraPulse {
+  0% { opacity: 0; transform: scale(0.55); }
+  45% { opacity: 0.9; transform: scale(1.06); }
+  100% { opacity: 0.72; transform: scale(1); }
+}
+
+@keyframes nexBodyEnter {
+  0% { opacity: 0; transform: translateY(20px) scale(0.76); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes nexWingSweep {
+  0% { opacity: 0; transform: translate(18px, 18px) scale(0.72); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+
+@keyframes nexEyeOpen {
+  0% { opacity: 0; transform: scaleY(0.15) scaleX(0.92); }
+  65% { opacity: 1; transform: scaleY(1.06) scaleX(1.01); }
+  100% { opacity: 1; transform: scaleY(1) scaleX(1); }
+}
+
+@keyframes nexPupilLeft {
+  0% { opacity: 0; transform: scale(0.35); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes nexCrescentWink {
+  0% { opacity: 0; transform: scale(0.4) rotate(-25deg); }
+  55% { opacity: 1; transform: scale(1.08) rotate(4deg); }
+  78% { transform: scaleY(0.22) scaleX(1.06); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes splashTextRise {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes splashProgressFill {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(0%); }
+}
+
+.splash-aura {
+  background: radial-gradient(
+    circle,
+    rgba(87, 179, 220, 0.28) 0%,
+    rgba(var(--theme-accent-rgb, 200, 181, 255), 0.22) 45%,
+    transparent 74%
+  );
+  filter: blur(22px);
+  animation: splashAuraPulse 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nex-logo-body {
+  transform-origin: 80px 110px;
+  animation: nexBodyEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nex-logo-wing {
+  transform-origin: 131px 170px;
+  animation: nexWingSweep 520ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.nex-logo-eye-left {
+  transform-origin: 53px 75px;
+  animation: nexEyeOpen 420ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.nex-logo-eye-right {
+  transform-origin: 107px 75px;
+  animation: nexEyeOpen 420ms cubic-bezier(0.22, 1, 0.36, 1) 290ms both;
+}
+
+.nex-logo-pupil-left {
+  transform-origin: 52.5px 73.5px;
+  animation: nexPupilLeft 380ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
+}
+
+.nex-logo-pupil-right {
+  transform-origin: 107px 74px;
+  animation: nexCrescentWink 680ms cubic-bezier(0.22, 1, 0.36, 1) 460ms both;
+}
+
+.splash-wordmark {
+  animation: splashTextRise 440ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+}
+
+.splash-tagline {
+  animation: splashTextRise 440ms cubic-bezier(0.22, 1, 0.36, 1) 580ms both;
+}
+
+.splash-track {
+  animation: splashTextRise 360ms ease-out 620ms both;
+}
+
+.splash-progress {
+  transform-origin: left center;
+  animation: splashProgressFill 980ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+.splash-skip {
+  animation: splashTextRise 400ms ease-out 780ms both;
+}
+
+:root[data-motion-disabled="true"] .splash-aura,
+:root[data-motion-disabled="true"] .splash-wordmark,
+:root[data-motion-disabled="true"] .splash-tagline,
+:root[data-motion-disabled="true"] .splash-track,
+:root[data-motion-disabled="true"] .splash-progress,
+:root[data-motion-disabled="true"] .splash-skip,
+:root[data-motion-disabled="true"] .nex-logo-body,
+:root[data-motion-disabled="true"] .nex-logo-wing,
+:root[data-motion-disabled="true"] .nex-logo-eye-left,
+:root[data-motion-disabled="true"] .nex-logo-eye-right,
+:root[data-motion-disabled="true"] .nex-logo-pupil-left,
+:root[data-motion-disabled="true"] .nex-logo-pupil-right {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 html,

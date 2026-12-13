@@ -15,6 +15,7 @@ interface ThemeCustomizerModalProps {
   onChangeTheme: (next: ThemeConfig, replay?: boolean) => void;
   onResetTheme: () => void;
   onReplayAnimations: () => void;
+  onReplaySplash?: () => void;
   onClose: () => void;
 }
 
@@ -76,6 +77,7 @@ export function ThemeCustomizerModal({
   onChangeTheme,
   onResetTheme,
   onReplayAnimations,
+  onReplaySplash,
   onClose,
 }: ThemeCustomizerModalProps) {
   const [tab, setTab] = useState<CustomizerTab>('colors');
@@ -486,14 +488,29 @@ export function ThemeCustomizerModal({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={onReplayAnimations}
-              className="w-full py-gutter-sm rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-90 transition-opacity"
-            >
-              <span className="material-symbols-outlined text-title-sm">replay</span>
-              <span>Replay Screen Animation</span>
-            </button>
+            <div className="grid grid-cols-1 gap-gutter-xs">
+              <button
+                type="button"
+                onClick={onReplayAnimations}
+                className="w-full py-gutter-sm rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                <span className="material-symbols-outlined text-title-sm">replay</span>
+                <span>Replay Screen Animation</span>
+              </button>
+              {onReplaySplash && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReplaySplash();
+                  }}
+                  className="w-full py-gutter-sm rounded-full bg-surface-elevated text-on-surface font-label text-label-sm flex items-center justify-center gap-gutter-xs cursor-pointer hover:opacity-90 transition-opacity"
+                >
+                  <span className="material-symbols-outlined text-title-sm">play_circle</span>
+                  <span>Replay Startup Logo Intro</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 

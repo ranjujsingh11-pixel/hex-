@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { User } from 'firebase/auth';
+import { getAppVersion, type AppUpdateInfo } from '../../services/updateService';
 import type { AccountItem, AccountKind } from '../../types/finance';
 import { createSafeId, formatINR } from '../../utils/formatters';
 
@@ -18,6 +19,8 @@ interface AccountsScreenProps {
   onDeleteAccount: (accountId: string) => void;
   onUpdatePrimaryUpi: (upi: string) => void;
   onOpenCustomizer: () => void;
+  updateInfo: AppUpdateInfo | null;
+  onOpenUpdates: () => void;
 }
 
 export function AccountsScreen({
@@ -35,7 +38,10 @@ export function AccountsScreen({
   onDeleteAccount,
   onUpdatePrimaryUpi,
   onOpenCustomizer,
+  updateInfo,
+  onOpenUpdates,
 }: AccountsScreenProps) {
+  const currentVersion = updateInfo?.currentVersion || getAppVersion();
   const [linkOpen, setLinkOpen] = useState(false);
   const [accName, setAccName] = useState('');
   const [accKind, setAccKind] = useState<AccountKind>('bank');
@@ -331,6 +337,60 @@ export function AccountsScreen({
               <span className="material-symbols-outlined text-title-md text-on-surface-secondary">
                 chevron_right
               </span>
+            </article>
+          </button>
+        </section>
+
+        {/* App Updates & Version Check */}
+        <section aria-label="App Updates">
+          <button
+            type="button"
+            onClick={onOpenUpdates}
+            className="w-full text-left cursor-pointer"
+          >
+            <article
+              className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card hover:bg-surface-elevated transition-colors stretch-row"
+              style={{ animationDelay: '295ms' }}
+            >
+              <div className="flex items-center gap-gutter-md min-w-0">
+                <span
+                  className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
+                    updateInfo?.hasUpdate
+                      ? 'bg-neon-lime text-on-neon-lime'
+                      : 'bg-soft-lavender-container text-on-soft-lavender-container'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-title-md">system_update</span>
+                </span>
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-gutter-xs">
+                    <h3 className="font-title text-title-md text-on-surface">App Updates</h3>
+                    <span className="font-mono text-mono-sm text-on-surface-secondary">
+                      v{currentVersion}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-body text-body-sm truncate ${
+                      updateInfo?.hasUpdate ? 'text-neon-lime' : 'text-on-surface-secondary'
+                    }`}
+                  >
+                    {updateInfo?.hasUpdate
+                      ? `Update ${updateInfo.latestTag} available · Tap to install`
+                      : updateInfo?.found
+                      ? 'Up to date · Tap to check or download APK'
+                      : 'Check for latest releases & APK updates'}
+                  </span>
+                </div>
+              </div>
+              {updateInfo?.hasUpdate ? (
+                <span className="px-gutter-sm py-0.5 rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm shrink-0">
+                  Update
+                </span>
+              ) : (
+                <span className="material-symbols-outlined text-title-md text-on-surface-secondary shrink-0">
+                  chevron_right
+                </span>
+              )}
             </article>
           </button>
         </section>

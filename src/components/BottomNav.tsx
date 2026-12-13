@@ -5,6 +5,7 @@ interface BottomNavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
   showSnowbanks?: boolean;
+  hasAppUpdate?: boolean;
 }
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: string }> = [
@@ -19,6 +20,7 @@ export function BottomNav({
   activeTab,
   onSelectTab,
   showSnowbanks = true,
+  hasAppUpdate = false,
 }: BottomNavProps) {
   return (
     <nav
@@ -28,6 +30,7 @@ export function BottomNav({
       <SnowBank variant="nav" visible={showSnowbanks} />
       {NAV_ITEMS.map((item) => {
         const isActive = activeTab === item.id;
+        const showDot = item.id === 'accounts' && hasAppUpdate;
         return (
           <button
             key={item.id}
@@ -40,11 +43,19 @@ export function BottomNav({
                 : 'nav-tab-item flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full text-on-surface-secondary cursor-pointer'
             }
           >
-            <span
-              className="material-symbols-outlined text-title-md"
-              style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
-            >
-              {item.icon}
+            <span className="relative inline-flex items-center justify-center">
+              <span
+                className="material-symbols-outlined text-title-md"
+                style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
+              >
+                {item.icon}
+              </span>
+              {showDot && (
+                <span
+                  aria-label="Update available"
+                  className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-neon-lime ring-2 ring-surface-secondary"
+                />
+              )}
             </span>
             <span className="font-label text-label-sm whitespace-nowrap">{item.label}</span>
           </button>

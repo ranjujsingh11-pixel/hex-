@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 212" fill="none">
+  <defs>
+    <clipPath id="nex-body-clip">
+      <path d="M 142 78 A 62 62 0 1 0 18 78 A 124 118 0 0 0 142 196 Z" />
+    </clipPath>
+    <mask id="nex-crescent-mask">
+      <rect width="160" height="212" fill="white" />
+      <circle cx="111.5" cy="68.5" r="11.5" fill="black" />
+    </mask>
+  </defs>
+  <g clip-path="url(#nex-body-clip)">
+    <path d="M 142 78 A 62 62 0 1 0 18 78 A 124 118 0 0 0 142 196 Z" fill="#0B0B0F" />
+    <circle cx="131" cy="193" r="66" fill="#57B3DC" />
+  </g>
+  <path d="M 142 78 A 62 62 0 1 0 18 78 A 124 118 0 0 0 142 196 Z" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+  <path d="M 77 56 C 74 44, 63 39, 51 41 C 36 44, 27 59, 29 77 C 31 94, 41 107, 57 109 C 68 110, 77 105, 77 95 Z" fill="#FFFFFF" />
+  <circle cx="52.5" cy="73.5" r="14" fill="#0B0B0F" />
+  <circle cx="52.5" cy="73.5" r="5.5" fill="#FFFFFF" />
+  <path d="M 83 56 C 86 44, 97 39, 109 41 C 124 44, 133 59, 131 77 C 129 94, 119 107, 103 109 C 92 110, 83 105, 83 95 Z" fill="#FFFFFF" />
+  <circle cx="107" cy="74" r="14" fill="#0B0B0F" mask="url(#nex-crescent-mask)" />
+</svg>

@@ -1,4 +1,4 @@
-# SpendSense AI
+# NEX
 
 A winter-themed, glassmorphic personal finance and cashflow tracker built with **React**, **TypeScript**, **Tailwind CSS v4**, **Express**, **Firebase Auth & Firestore**, and the **Gemini API**.
 
@@ -75,28 +75,37 @@ npx eslint firestore.rules
 
 ## Releases & Android APK
 
-This repository includes an automated **GitHub Releases** workflow at `.github/workflows/release.yml`.
+This repository includes an automated **GitHub Releases** workflow at `.github/workflows/release.yml` that publishes an installable Android `.apk` directly in the repository's **Releases** section.
 
 ### Release Options
 
-1. **Tag-Based Release (Automatic)**
-   Push a semantic version tag (`v*`) to trigger a build and publish a GitHub Release automatically:
+1. **Automatic Release on Push to `main` / `master`**
+   Every push to `main` (or `master`) automatically builds the web bundle, compiles `nex-android-debug.apk` with Capacitor + Gradle, and creates/updates the `v<version>` release (using `version` from `package.json`) in the GitHub **Releases** sidebar.
+
+2. **Tag-Based Release**
+   Push a semantic version tag (`v*`) to publish a dedicated versioned release:
    ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag v1.0.1
+   git push origin v1.0.1
    ```
 
-2. **Manual Release (GitHub Actions UI)**
+3. **Manual Release (GitHub Actions UI)**
    - Open your repository on GitHub and go to **Actions → Release**.
    - Click **Run workflow**.
    - Enter a release tag (e.g., `v1.0.0`), choose whether to attach an Android `.apk` (`build_apk: true`), and optionally mark it as a prerelease.
+
+### Installing the APK from GitHub Releases
+
+1. Open the **Releases** section on the right sidebar of the GitHub repository.
+2. Expand **Assets** under the latest release and download **`nex-android-debug.apk`** on your Android device.
+3. Open the downloaded `.apk` file and allow installation from your browser/files app if prompted.
 
 ### Release Artifacts
 
 Each GitHub Release attaches:
 
-- `spendsense-ai-web-dist.zip` — Production-built static web bundle (`dist/`).
-- `spendsense-ai-android-debug.apk` — Installable Android APK packaged from the built web bundle using Capacitor and Gradle (when `build_apk` is enabled).
+- `nex-android-debug.apk` — Installable Android APK packaged from the built web bundle using Capacitor and Gradle.
+- `nex-web-dist.zip` — Production-built static web bundle (`dist/`).
 
 ### Building an APK Locally
 
@@ -105,7 +114,7 @@ If you prefer to build the Android `.apk` on your own machine with **Android Stu
 ```bash
 npm run build
 npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-npx cap init "SpendSense AI" "com.spendsense.ai" --web-dir dist
+npx cap init "NEX" "com.nex.app" --web-dir dist
 npx cap add android
 npx cap sync android
 cd android && ./gradlew assembleDebug

@@ -27,6 +27,24 @@ export function formatMonthLabel(monthKey: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
+export function getTodayDateString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shiftDateString(dateStr: string, deltaDays: number): string {
+  const parsed = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  parsed.setDate(parsed.getDate() + deltaDays);
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function formatDateHeader(occurredAt: string): string {
   const datePart = occurredAt.split(' ')[0];
   const parsed = new Date(`${datePart}T00:00:00`);
@@ -34,7 +52,8 @@ export function formatDateHeader(occurredAt: string): string {
   const weekday = parsed.toLocaleDateString('en-US', { weekday: 'long' });
   const day = parsed.getDate();
   const month = parsed.toLocaleDateString('en-US', { month: 'short' });
-  return `${weekday}, ${day} ${month}`;
+  const year = parsed.getFullYear();
+  return year !== 2026 ? `${weekday}, ${day} ${month} ${year}` : `${weekday}, ${day} ${month}`;
 }
 
 export function formatTimeDisplay(occurredAt: string): string {
@@ -47,14 +66,17 @@ export function formatTimeDisplay(occurredAt: string): string {
   const suffix = hh >= 12 ? 'PM' : 'AM';
   const hour12 = hh % 12 === 0 ? 12 : hh % 12;
   const minPad = String(mm).padStart(2, '0');
-  if (dateStr === '2026-12-10') {
+  if (dateStr === '2026-12-10' || dateStr === getTodayDateString()) {
     return `Today, ${hour12}:${minPad} ${suffix}`;
   }
   const parsed = new Date(`${dateStr}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return `${hour12}:${minPad} ${suffix}`;
   const day = parsed.getDate();
   const month = parsed.toLocaleDateString('en-US', { month: 'short' });
-  return `${day} ${month}, ${hour12}:${minPad} ${suffix}`;
+  const year = parsed.getFullYear();
+  return year !== 2026
+    ? `${day} ${month} ${year}, ${hour12}:${minPad} ${suffix}`
+    : `${day} ${month}, ${hour12}:${minPad} ${suffix}`;
 }
 
 export function formatClockOnly(occurredAt: string): string {

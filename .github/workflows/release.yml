@@ -2,6 +2,9 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
@@ -24,6 +27,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -56,30 +63,39 @@ jobs:
       - name: Package web bundle
         run: |
           cd dist
-          zip -r ../spendsense-ai-web-dist.zip .
+          zip -r ../nex-web-dist.zip .
 
       - name: Setup Java 21 for Android build
-        if: ${{ github.event_name == 'push' || inputs.build_apk }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Build Android APK with Capacitor
-        if: ${{ github.event_name == 'push' || inputs.build_apk }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
         run: |
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
-            npx cap init "SpendSense AI" "com.spendsense.ai" --web-dir dist
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.nex.app",
+            "appName": "NEX",
+            "webDir": "dist"
+          }
+          EOF
           fi
           if [ ! -d android ]; then
             npx cap add android
           fi
           npx cap sync android
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../spendsense-ai-android-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../nex-android-debug.apk
 
       - name: Determine release tag
         id: release_meta
@@ -87,8 +103,12 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
             echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            echo "tag=v${PKG_VER}" >> "$GITHUB_OUTPUT"
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -96,12 +116,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          name: SpendSense AI ${{ steps.release_meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: NEX ${{ steps.release_meta.outputs.tag }}
+          make_latest: true
           prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           fail_on_unmatched_files: false
           files: |
-            spendsense-ai-web-dist.zip
-            spendsense-ai-android-debug.apk
+            nex-web-dist.zip
+            nex-android-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

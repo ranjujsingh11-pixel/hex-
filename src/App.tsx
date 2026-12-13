@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { AppUpdateModal } from './components/AppUpdateModal';
 import { BottomNav } from './components/BottomNav';
 import { QuickAddModal } from './components/QuickAddModal';
 import { SnowBank } from './components/SnowBank';
+import { SplashScreen } from './components/SplashScreen';
 import { ThemeCustomizerModal } from './components/ThemeCustomizerModal';
 import { WinterOverlay } from './components/WinterOverlay';
 import { AccountsScreen } from './components/screens/AccountsScreen';
@@ -30,6 +32,7 @@ import {
   updateBudgetLimitInFirestore,
   updateUserProfileSettings,
 } from './services/financeService';
+import { checkForAppUpdate, type AppUpdateInfo } from './services/updateService';
 import type {
   AccountItem,
   BudgetItem,
@@ -51,6 +54,9 @@ export default function App() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeConfig>(() => loadSavedTheme());
   const [animReplayKey, setAnimReplayKey] = useState(0);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashKey, setSplashKey] = useState(0);
+  const [activityPeriodMode, setActivityPeriodMode] = useState<'this_month' | 'all'>('this_month');
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Firebase Auth State
@@ -67,6 +73,33 @@ export default function App() {
   const [aiSummary, setAiSummary] = useState<string>(DEFAULT_AI_SUMMARY);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  // App Update State
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const handleCheckUpdate = useCallback(async (repo?: string) => {
+    setUpdateChecking(true);
+    setUpdateError(null);
+    try {
+      const info = await checkForAppUpdate(repo);
+      setUpdateInfo(info);
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : 'Unable to check for updates.');
+    } finally {
+      setUpdateChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    checkForAppUpdate()
+      .then((info) => setUpdateInfo(info))
+      .catch(() => {
+        // Silent background check
+      });
+  }, []);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -93,6 +126,11 @@ export default function App() {
 
   const handleReplayAnimations = useCallback(() => {
     setAnimReplayKey((k) => k + 1);
+  }, []);
+
+  const handleReplaySplash = useCallback(() => {
+    setSplashKey((k) => k + 1);
+    setShowSplash(true);
   }, []);
 
   useEffect(() => {
@@ -220,6 +258,9 @@ export default function App() {
   }, [budgets, decTransactions, monthlyIncome, monthlyExpenses, monthlySaved, savingsRate, profile.monthlyBudget]);
 
   const handleAddTransaction = async (tx: TransactionItem) => {
+    if (tx.monthKey !== '2026-12') {
+      setActivityPeriodMode('all');
+    }
     const targetAcc = accounts.find((a) => a.id === tx.accountId);
     if (user) {
       await createTransactionInFirestore(user.uid, tx, targetAcc);
@@ -380,6 +421,7 @@ export default function App() {
                 onNavigate={setActiveTab}
                 themeColors={theme.colors}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
+                onReplaySplash={handleReplaySplash}
               />
             )}
 
@@ -387,6 +429,8 @@ export default function App() {
               <ActivityScreen
                 transactions={transactions}
                 monthlyExpenses={monthlyExpenses}
+                periodMode={activityPeriodMode}
+                onChangePeriodMode={setActivityPeriodMode}
                 onNavigate={setActiveTab}
                 onOpenQuickAdd={() => setQuickAddOpen(true)}
                 onDeleteTransaction={handleDeleteTransaction}
@@ -435,6 +479,11 @@ export default function App() {
                 onDeleteAccount={handleDeleteAccount}
                 onUpdatePrimaryUpi={handleUpdatePrimaryUpi}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
+                updateInfo={updateInfo}
+                onOpenUpdates={() => {
+                  setUpdateModalOpen(true);
+                  void handleCheckUpdate();
+                }}
               />
             )}
           </div>
@@ -458,6 +507,7 @@ export default function App() {
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           showSnowbanks={theme.design.showSnowbanks}
+          hasAppUpdate={Boolean(updateInfo?.hasUpdate)}
         />
       </footer>
 
@@ -475,8 +525,26 @@ export default function App() {
         onChangeTheme={handleChangeTheme}
         onResetTheme={handleResetTheme}
         onReplayAnimations={handleReplayAnimations}
+        onReplaySplash={handleReplaySplash}
         onClose={() => setCustomizerOpen(false)}
       />
+
+      <AppUpdateModal
+        open={updateModalOpen}
+        updateInfo={updateInfo}
+        checking={updateChecking}
+        error={updateError}
+        onCheckUpdate={(repo) => void handleCheckUpdate(repo)}
+        onClose={() => setUpdateModalOpen(false)}
+      />
+
+      {showSplash && (
+        <SplashScreen
+          key={splashKey}
+          motionDisabled={theme.motion.entranceStyle === 'none' || theme.motion.speedMultiplier === 0}
+          onFinish={() => setShowSplash(false)}
+        />
+      )}
     </div>
   );
 }

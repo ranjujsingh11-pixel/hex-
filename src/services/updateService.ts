@@ -1,0 +1,178 @@
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  latestTag: string | null;
+  hasUpdate: boolean;
+  found: boolean;
+  repo: string;
+  releaseName: string | null;
+  releaseNotes: string;
+  publishedAt: string | null;
+  apkUrl: string | null;
+  releasePageUrl: string;
+  checkedAt: string;
+}
+
+const REPO_STORAGE_KEY = 'nex_update_repo_v1';
+export const DEFAULT_UPDATE_REPO = 'ranjujsingh11-pixel/hex-';
+
+export function getAppVersion(): string {
+  return typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.0';
+}
+
+export function getSavedUpdateRepo(): string {
+  try {
+    const saved = localStorage.getItem(REPO_STORAGE_KEY);
+    if (saved && /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(saved.trim())) {
+      return saved.trim();
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_UPDATE_REPO;
+}
+
+export function saveUpdateRepo(repo: string): string {
+  const clean = repo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const valid = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(clean) ? clean : DEFAULT_UPDATE_REPO;
+  try {
+    localStorage.setItem(REPO_STORAGE_KEY, valid);
+  } catch {
+    // Ignore storage access errors
+  }
+  return valid;
+}
+
+function normalizeVersionParts(ver: string): number[] {
+  const clean = ver.trim().replace(/^v/i, '').split('-')[0];
+  return clean
+    .split('.')
+    .map((p) => Number.parseInt(p.replace(/\D/g, ''), 10) || 0)
+    .slice(0, 4);
+}
+
+export function compareVersions(a: string, b: string): number {
+  const pa = normalizeVersionParts(a);
+  const pb = normalizeVersionParts(b);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+interface RawReleasePayload {
+  found: boolean;
+  repo: string;
+  latestTag: string | null;
+  releaseName: string | null;
+  releaseNotes: string;
+  publishedAt: string | null;
+  apkUrl: string | null;
+  releasePageUrl: string;
+}
+
+async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
+  const ghRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+
+  if (ghRes.status === 404) {
+    return {
+      found: false,
+      repo,
+      latestTag: null,
+      releaseName: null,
+      releaseNotes: '',
+      publishedAt: null,
+      apkUrl: null,
+      releasePageUrl: `https://github.com/${repo}/releases`,
+    };
+  }
+
+  if (!ghRes.ok) {
+    throw new Error(`Unable to reach GitHub releases (${ghRes.status}).`);
+  }
+
+  const data = (await ghRes.json()) as {
+    tag_name?: string;
+    name?: string;
+    body?: string;
+    published_at?: string;
+    html_url?: string;
+    assets?: Array<{ name?: string; browser_download_url?: string }>;
+  };
+
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const apkAsset = assets.find(
+    (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk')
+  );
+
+  return {
+    found: true,
+    repo,
+    latestTag: data.tag_name || null,
+    releaseName: data.name || data.tag_name || null,
+    releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 800) : '',
+    publishedAt: data.published_at || null,
+    apkUrl: apkAsset?.browser_download_url || null,
+    releasePageUrl: data.html_url || `https://github.com/${repo}/releases`,
+  };
+}
+
+export async function checkForAppUpdate(repoOverride?: string): Promise<AppUpdateInfo> {
+  const currentVersion = getAppVersion();
+  const repo = repoOverride ? saveUpdateRepo(repoOverride) : getSavedUpdateRepo();
+
+  let payload: RawReleasePayload | null = null;
+  try {
+    const res = await fetch(`/api/app/update-check?repo=${encodeURIComponent(repo)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      payload = (await res.json()) as RawReleasePayload;
+    }
+  } catch {
+    // Ignore when running inside standalone APK without Express backend
+  }
+
+  if (!payload) {
+    payload = await fetchDirectFromGitHub(repo);
+  }
+
+  const latestVersion = payload.latestTag
+    ? payload.latestTag.trim().replace(/^v/i, '')
+    : null;
+  const hasUpdate = Boolean(
+    payload.found && latestVersion && compareVersions(latestVersion, currentVersion) > 0
+  );
+
+  return {
+    currentVersion,
+    latestVersion,
+    latestTag: payload.latestTag,
+    hasUpdate,
+    found: payload.found,
+    repo: payload.repo,
+    releaseName: payload.releaseName,
+    releaseNotes: payload.releaseNotes,
+    publishedAt: payload.publishedAt,
+    apkUrl: payload.apkUrl,
+    releasePageUrl: payload.releasePageUrl,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+export async function refreshWebApp(): Promise<void> {
+  try {
+    if ('caches' in window) {
+      const keys = await window.caches.keys();
+      await Promise.all(keys.map((k) => window.caches.delete(k)));
+    }
+  } catch {
+    // Ignore cache clear failures
+  }
+  window.location.reload();
+}
