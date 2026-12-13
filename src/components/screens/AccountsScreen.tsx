@@ -8,12 +8,10 @@ interface AccountsScreenProps {
   user: User | null;
   authReady: boolean;
   primaryUpi: string;
-  seededDemo: boolean;
   accounts: AccountItem[];
   totalBalance: number;
   onSignIn: () => void;
   onSignOut: () => void;
-  onSeedDemoData: () => void;
   onAddAccount: (account: AccountItem) => void;
   onUpdateAccountBalance: (accountId: string, newBalance: number) => void;
   onDeleteAccount: (accountId: string) => void;
@@ -27,12 +25,10 @@ export function AccountsScreen({
   user,
   authReady,
   primaryUpi,
-  seededDemo,
   accounts,
   totalBalance,
   onSignIn,
   onSignOut,
-  onSeedDemoData,
   onAddAccount,
   onUpdateAccountBalance,
   onDeleteAccount,
@@ -165,29 +161,6 @@ export function AccountsScreen({
           </article>
         </section>
 
-        {/* Cloud Sync / Sample Ledger Action (shown when signed in without seeded data) */}
-        {user && !seededDemo && accounts.length === 0 && (
-          <section aria-label="Cloud Ledger Setup">
-            <article className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card">
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-title text-title-md text-on-surface">
-                  Cloud Ledger Ready
-                </span>
-                <span className="font-body text-body-sm text-on-surface-secondary">
-                  Load the December 2026 sample accounts &amp; budgets or add your own.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onSeedDemoData}
-                className="shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer"
-              >
-                Load Sample
-              </button>
-            </article>
-          </section>
-        )}
-
         {/* Bank Accounts */}
         <section aria-label="Bank Accounts" className="flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between">
@@ -246,6 +219,23 @@ export function AccountsScreen({
                 </article>
               </button>
             ))}
+            {bankAccounts.length === 0 && (
+              <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg text-center flex flex-col items-center gap-gutter-sm glass-card">
+                <p className="font-body text-body-sm text-on-surface-secondary">
+                  No bank accounts added yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccKind('bank');
+                    setLinkOpen(true);
+                  }}
+                  className="px-gutter-lg py-gutter-xs rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer"
+                >
+                  + Link Bank Account
+                </button>
+              </div>
+            )}
           </div>
         </section>
 
@@ -307,6 +297,23 @@ export function AccountsScreen({
                 </article>
               </button>
             ))}
+            {cardsAndWallets.length === 0 && (
+              <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg text-center flex flex-col items-center gap-gutter-sm glass-card">
+                <p className="font-body text-body-sm text-on-surface-secondary">
+                  No cards or cash wallets added yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccKind('wallet');
+                    setLinkOpen(true);
+                  }}
+                  className="px-gutter-lg py-gutter-xs rounded-full bg-surface-elevated text-on-surface font-label text-label-sm cursor-pointer hover:text-neon-lime"
+                >
+                  + Add Card or Wallet
+                </button>
+              </div>
+            )}
           </div>
         </section>
 

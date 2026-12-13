@@ -21,6 +21,7 @@ interface SummaryScreenProps {
   savingsRate: number;
   dailyAvgSpend: number;
   monthlyBudget: number;
+  novExpenses?: number;
   aiSummary: string;
   aiLoading: boolean;
   onRefreshAiSummary: () => void;
@@ -67,6 +68,7 @@ export function SummaryScreen({
   savingsRate,
   dailyAvgSpend,
   monthlyBudget,
+  novExpenses = 0,
   aiSummary,
   aiLoading,
   onRefreshAiSummary,
@@ -94,9 +96,8 @@ export function SummaryScreen({
 
   const budgetUsedPct =
     monthlyBudget > 0 ? Math.min(100, Math.round((expenses / monthlyBudget) * 100)) : 0;
-  const novComparison = 36870;
   const spendDeltaPct =
-    novComparison > 0 ? Math.round(((novComparison - expenses) / novComparison) * 100) : 0;
+    novExpenses > 0 ? Math.round(((novExpenses - expenses) / novExpenses) * 100) : null;
 
   const pieSlices = useMemo(() => {
     const totals = new Map<string, number>();
@@ -267,7 +268,13 @@ export function SummaryScreen({
               {savingsRate.toFixed(1)}%
             </span>
             <span className="font-body text-body-sm text-on-surface-secondary">
-              {spendDeltaPct >= 0 ? `+4.2% vs Nov` : `${spendDeltaPct}% vs Nov`}
+              {spendDeltaPct !== null
+                ? spendDeltaPct >= 0
+                  ? `+${spendDeltaPct}% less vs Nov`
+                  : `${Math.abs(spendDeltaPct)}% more vs Nov`
+                : expenses === 0 && income === 0
+                ? 'Start adding entries'
+                : 'Current month'}
             </span>
           </article>
           <article
@@ -281,7 +288,7 @@ export function SummaryScreen({
               {formatINR(dailyAvgSpend)}
             </span>
             <span className="font-body text-body-sm text-on-surface-secondary">
-              13 days elapsed
+              {expenses === 0 ? 'No spend logged' : 'Avg per day'}
             </span>
           </article>
         </section>
@@ -307,7 +314,7 @@ export function SummaryScreen({
                 onClick={() => onNavigate('budget')}
                 className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm tabular-nums hover:opacity-90 transition-opacity cursor-pointer shrink-0"
               >
-                {budgetUsedPct}% Used
+                {monthlyBudget > 0 ? `${budgetUsedPct}% Used` : 'Set Budget'}
               </button>
             </div>
 

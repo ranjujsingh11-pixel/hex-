@@ -56,12 +56,11 @@ export function AnalyticsScreen({
         expenses: m.expenses + extraExpenses,
       };
     });
-    const maxVal = Math.max(
-      ...months.map((m) => Math.max(m.income, m.expenses)),
-      112500
-    );
+    const rawPeak = Math.max(...months.map((m) => Math.max(m.income, m.expenses)), 0);
+    const maxVal = rawPeak > 0 ? rawPeak : 1;
     const xCoords = [8, 68, 129, 190, 251, 312];
     const toY = (val: number) => {
+      if (rawPeak === 0) return 122;
       const clamped = Math.max(0, val);
       const y = 122 - (clamped / maxVal) * 108;
       return Math.round(Math.max(12, Math.min(124, y)));
@@ -81,7 +80,7 @@ export function AnalyticsScreen({
 
     return {
       months,
-      peakIncome: maxVal,
+      peakIncome: rawPeak,
       incomePts,
       expensePts,
       incomeLine: incomePath,
@@ -91,18 +90,31 @@ export function AnalyticsScreen({
     };
   }, [income, expenses, transactions]);
 
-  const novExtra = useMemo(
+  const novIncome = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.monthKey === '2026-11' && t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0),
+    [transactions]
+  );
+
+  const novExpenses = useMemo(
     () =>
       transactions
         .filter((t) => t.monthKey === '2026-11' && t.type === 'expense')
         .reduce((sum, t) => sum + t.amount, 0),
     [transactions]
   );
-  const novExpenses = 36870 + novExtra;
+
+  const incomeDeltaPct =
+    novIncome > 0 ? Math.round(((income - novIncome) / novIncome) * 100) : null;
+  const expenseDeltaPct =
+    novExpenses > 0 ? Math.round(((expenses - novExpenses) / novExpenses) * 100) : null;
+
   const savedVsNov = novExpenses - expenses;
   const maxComparison = Math.max(expenses, novExpenses, 1);
-  const decWidth = Math.min(100, Math.round((expenses / maxComparison) * 76));
-  const novWidth = Math.min(100, Math.round((novExpenses / maxComparison) * 76));
+  const decWidth = expenses > 0 ? Math.min(100, Math.round((expenses / maxComparison) * 76)) : 0;
+  const novWidth = novExpenses > 0 ? Math.min(100, Math.round((novExpenses / maxComparison) * 76)) : 0;
 
   const topExpenses = useMemo(() => {
     return transactions
@@ -149,7 +161,7 @@ export function AnalyticsScreen({
               </p>
             </div>
             <span className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm tabular-nums">
-              +14.2% MoM
+              {transactions.length} {transactions.length === 1 ? 'Entry' : 'Entries'}
             </span>
           </div>
 
@@ -309,7 +321,11 @@ export function AnalyticsScreen({
               <span className="w-9 h-9 rounded-full bg-soft-lavender-container text-on-soft-lavender-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-title-md">trending_up</span>
               </span>
-              <span className="font-label text-label-sm text-neon-lime tabular-nums">+8.4%</span>
+              <span className="font-label text-label-sm text-neon-lime tabular-nums">
+                {incomeDeltaPct !== null
+                  ? `${incomeDeltaPct >= 0 ? '+' : ''}${incomeDeltaPct}%`
+                  : 'Dec'}
+              </span>
             </div>
             <span className="font-body text-body-sm text-on-surface-secondary">
               Monthly Income
@@ -327,7 +343,11 @@ export function AnalyticsScreen({
               <span className="w-9 h-9 rounded-full bg-coral-container text-on-coral-container flex items-center justify-center">
                 <span className="material-symbols-outlined text-title-md">trending_down</span>
               </span>
-              <span className="font-label text-label-sm text-cyan tabular-nums">-12.0%</span>
+              <span className="font-label text-label-sm text-cyan tabular-nums">
+                {expenseDeltaPct !== null
+                  ? `${expenseDeltaPct >= 0 ? '+' : ''}${expenseDeltaPct}%`
+                  : 'Dec'}
+              </span>
             </div>
             <span className="font-body text-body-sm text-on-surface-secondary">
               Monthly Expenses
@@ -425,6 +445,13 @@ export function AnalyticsScreen({
                 </span>
               </div>
             ))}
+            {topExpenses.length === 0 && (
+              <div className="bg-surface-card border border-outline-subtle rounded-md p-gutter-lg text-center glass-card">
+                <p className="font-body text-body-sm text-on-surface-secondary">
+                  No expenses logged yet. Add entries in Activity to see top spending.
+                </p>
+              </div>
+            )}
           </div>
         </section>
       </main>

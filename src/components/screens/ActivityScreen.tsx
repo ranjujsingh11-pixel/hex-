@@ -24,8 +24,6 @@ interface ActivityScreenProps {
 type FilterMode = 'all' | 'income' | 'expense';
 type SortMode = 'newest' | 'highest' | 'lowest';
 
-const SAMPLE_BAR_HEIGHTS = [28, 42, 18, 34, 56, 22, 44, 88, 30, 46, 0, 0, 0, 0, 0, 0];
-
 export function ActivityScreen({
   transactions,
   monthlyExpenses,
@@ -48,8 +46,15 @@ export function ActivityScreen({
   );
   const displayedExpenses = periodMode === 'this_month' ? monthlyExpenses : allExpenses;
 
-  const novExpenses = 36870;
-  const deltaPct = Math.round(((novExpenses - monthlyExpenses) / novExpenses) * 100);
+  const novExpenses = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.type === 'expense' && t.monthKey === '2026-11')
+        .reduce((sum, t) => sum + t.amount, 0),
+    [transactions]
+  );
+  const deltaPct =
+    novExpenses > 0 ? Math.round(((novExpenses - monthlyExpenses) / novExpenses) * 100) : null;
 
   // Compute 16 day-bucket spend bars across the 31 days of the month
   const dailyBars = useMemo(() => {
@@ -62,7 +67,9 @@ export function ActivityScreen({
         bucket: idx,
         amount: val,
         pct: 0,
-        dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} Dec`,
+        dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} ${
+          periodMode === 'this_month' ? 'Dec' : 'day'
+        }`,
       }));
     }
 
@@ -71,15 +78,13 @@ export function ActivityScreen({
       buckets[bucketIdx] += tx.amount;
     }
 
-    const maxVal = Math.max(...buckets, 4900);
+    const maxVal = Math.max(...buckets, 1);
     return buckets.map((val, idx) => {
       const pct = val > 0 ? Math.max(14, Math.min(96, Math.round((val / maxVal) * 100))) : 0;
-      const fallback =
-        transactions.length === 0 ? SAMPLE_BAR_HEIGHTS[idx] : pct;
       return {
         bucket: idx,
         amount: val,
-        pct: fallback,
+        pct,
         dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} ${
           periodMode === 'this_month' ? 'Dec' : 'day'
         }`,
@@ -88,13 +93,12 @@ export function ActivityScreen({
   }, [transactions, periodMode]);
 
   const peakBar = useMemo(() => {
-    const maxAmt = Math.max(...dailyBars.map((b) => b.amount), 4900);
-    return maxAmt;
+    return Math.max(...dailyBars.map((b) => b.amount), 0);
   }, [dailyBars]);
 
   const avgBar = useMemo(() => {
     const active = dailyBars.filter((b) => b.amount > 0);
-    if (active.length === 0) return 1100;
+    if (active.length === 0) return 0;
     const sum = active.reduce((acc, b) => acc + b.amount, 0);
     return Math.round(sum / active.length);
   }, [dailyBars]);
@@ -200,14 +204,26 @@ export function ActivityScreen({
         </h1>
 
         <div className="inline-flex items-center gap-gutter-xs mt-gutter-xs">
-          <span className="w-4 h-4 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center">
-            <span className="material-symbols-outlined text-label-sm">
-              {deltaPct >= 0 ? 'arrow_downward' : 'arrow_upward'}
+          {deltaPct !== null ? (
+            <>
+              <span className="w-4 h-4 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center">
+                <span className="material-symbols-outlined text-label-sm">
+                  {deltaPct >= 0 ? 'arrow_downward' : 'arrow_upward'}
+                </span>
+              </span>
+              <span className="font-label text-label-sm text-neon-lime tabular-nums">
+                {Math.abs(deltaPct)}% from Nov
+              </span>
+            </>
+          ) : (
+            <span className="font-label text-label-sm text-on-surface-secondary">
+              {transactions.length === 0
+                ? 'No entries yet · Tap + to add'
+                : periodMode === 'this_month'
+                ? 'December 2026 spend'
+                : 'All recorded spend'}
             </span>
-          </span>
-          <span className="font-label text-label-sm text-neon-lime tabular-nums">
-            {Math.abs(deltaPct)}% from Nov
-          </span>
+          )}
         </div>
       </header>
 
@@ -380,10 +396,19 @@ export function ActivityScreen({
           ))}
 
           {groupedTransactions.length === 0 && (
-            <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-xl text-center glass-card">
+            <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md glass-card">
               <p className="font-body text-body-md text-on-surface-secondary">
-                No matching transactions found.
+                {transactions.length === 0
+                  ? 'No entries recorded yet. Add your first income or expense.'
+                  : 'No matching transactions found.'}
               </p>
+              <button
+                type="button"
+                onClick={onOpenQuickAdd}
+                className="px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                + Add Entry
+              </button>
             </div>
           )}
         </section>

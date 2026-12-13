@@ -24,9 +24,9 @@ import {
   createAccountInFirestore,
   createTransactionInFirestore,
   deleteAccountInFirestore,
+  deleteBudgetFromFirestore,
   deleteTransactionInFirestore,
   ensureUserProfile,
-  seedSampleLedgerForUser,
   subscribeUserCollections,
   updateAccountBalanceInFirestore,
   updateBudgetLimitInFirestore,
@@ -48,7 +48,40 @@ import {
   saveTheme,
 } from './utils/themeUtils';
 
+const LOCAL_LEDGER_KEY = 'nex_local_ledger_v1';
+
+interface LocalLedgerState {
+  profile: UserProfileData;
+  accounts: AccountItem[];
+  budgets: BudgetItem[];
+  transactions: TransactionItem[];
+}
+
+function loadLocalLedger(): LocalLedgerState {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_LEDGER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LocalLedgerState>;
+      return {
+        profile: parsed.profile ? { ...DEFAULT_PROFILE, ...parsed.profile } : DEFAULT_PROFILE,
+        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : DEFAULT_ACCOUNTS,
+        budgets: Array.isArray(parsed.budgets) ? parsed.budgets : DEFAULT_BUDGETS,
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : DEFAULT_TRANSACTIONS,
+      };
+    }
+  } catch {
+    // ignore corrupted local storage
+  }
+  return {
+    profile: DEFAULT_PROFILE,
+    accounts: DEFAULT_ACCOUNTS,
+    budgets: DEFAULT_BUDGETS,
+    transactions: DEFAULT_TRANSACTIONS,
+  };
+}
+
 export default function App() {
+  const initialLocal = useMemo(() => loadLocalLedger(), []);
   const [activeTab, setActiveTab] = useState<TabId>('summary');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
@@ -63,11 +96,11 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
-  // Ledger State (defaults to faithful Dec 2026 preview when signed out)
-  const [profile, setProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
-  const [accounts, setAccounts] = useState<AccountItem[]>(DEFAULT_ACCOUNTS);
-  const [budgets, setBudgets] = useState<BudgetItem[]>(DEFAULT_BUDGETS);
-  const [transactions, setTransactions] = useState<TransactionItem[]>(DEFAULT_TRANSACTIONS);
+  // Ledger State (starts clean at zero; persisted locally when signed out)
+  const [profile, setProfile] = useState<UserProfileData>(initialLocal.profile);
+  const [accounts, setAccounts] = useState<AccountItem[]>(initialLocal.accounts);
+  const [budgets, setBudgets] = useState<BudgetItem[]>(initialLocal.budgets);
+  const [transactions, setTransactions] = useState<TransactionItem[]>(initialLocal.transactions);
 
   // AI Summary State
   const [aiSummary, setAiSummary] = useState<string>(DEFAULT_AI_SUMMARY);
@@ -145,10 +178,11 @@ export default function App() {
       setAuthReady(true);
 
       if (!currentUser) {
-        setProfile(DEFAULT_PROFILE);
-        setAccounts(DEFAULT_ACCOUNTS);
-        setBudgets(DEFAULT_BUDGETS);
-        setTransactions(DEFAULT_TRANSACTIONS);
+        const saved = loadLocalLedger();
+        setProfile(saved.profile);
+        setAccounts(saved.accounts);
+        setBudgets(saved.budgets);
+        setTransactions(saved.transactions);
         return;
       }
 
@@ -178,8 +212,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (user) return;
+    try {
+      window.localStorage.setItem(
+        LOCAL_LEDGER_KEY,
+        JSON.stringify({ profile, accounts, budgets, transactions })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [user, profile, accounts, budgets, transactions]);
+
   const decTransactions = useMemo(
     () => transactions.filter((t) => t.monthKey === '2026-12'),
+    [transactions]
+  );
+
+  const novExpenses = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.type === 'expense' && t.monthKey === '2026-11')
+        .reduce((sum, t) => sum + t.amount, 0),
     [transactions]
   );
 
@@ -202,7 +256,8 @@ export default function App() {
   const monthlySaved = monthlyIncome - monthlyExpenses;
   const savingsRate =
     monthlyIncome > 0 ? Math.max(0, (monthlySaved / monthlyIncome) * 100) : 0;
-  const dailyAvgSpend = Math.round(monthlyExpenses / 13);
+  const dailyAvgSpend =
+    monthlyExpenses > 0 ? Math.round(monthlyExpenses / Math.max(1, new Date().getDate())) : 0;
 
   const totalBalance = useMemo(() => {
     const positiveSum = accounts
@@ -337,9 +392,21 @@ export default function App() {
       await updateBudgetLimitInFirestore(user.uid, budget, newLimit);
       return;
     }
-    setBudgets((prev) =>
-      prev.map((b) => (b.id === budget.id ? { ...b, limit: newLimit } : b))
-    );
+    setBudgets((prev) => {
+      const exists = prev.some((b) => b.id === budget.id);
+      if (exists) {
+        return prev.map((b) => (b.id === budget.id ? { ...b, limit: newLimit } : b));
+      }
+      return [...prev, { ...budget, limit: newLimit }].sort((a, b) => a.order - b.order);
+    });
+  };
+
+  const handleDeleteCategoryBudget = async (budgetId: string) => {
+    if (user) {
+      await deleteBudgetFromFirestore(user.uid, budgetId);
+      return;
+    }
+    setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
   };
 
   const handleUpdatePrimaryUpi = async (upi: string) => {
@@ -362,16 +429,6 @@ export default function App() {
   const handleSignOut = async () => {
     setStatusNotice(null);
     await signOutUser();
-  };
-
-  const handleSeedDemo = async () => {
-    if (!user) return;
-    setStatusNotice(null);
-    try {
-      await seedSampleLedgerForUser(user.uid);
-    } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : 'Unable to seed sample data.');
-    }
   };
 
   return (
@@ -413,6 +470,7 @@ export default function App() {
                 savingsRate={savingsRate}
                 dailyAvgSpend={dailyAvgSpend}
                 monthlyBudget={profile.monthlyBudget}
+                novExpenses={novExpenses}
                 aiSummary={aiSummary}
                 aiLoading={aiLoading}
                 onRefreshAiSummary={handleRefreshAiSummary}
@@ -442,11 +500,13 @@ export default function App() {
             {activeTab === 'budget' && (
               <BudgetScreen
                 monthLabel="Dec 2026"
+                ownerId={user?.uid || 'local_preview'}
                 monthlyBudget={profile.monthlyBudget}
-                budgets={budgets.length > 0 ? budgets : DEFAULT_BUDGETS}
+                budgets={budgets}
                 transactions={transactions}
                 onUpdateMonthlyBudget={handleUpdateMonthlyBudget}
                 onUpdateCategoryBudget={handleUpdateCategoryBudget}
+                onDeleteCategoryBudget={handleDeleteCategoryBudget}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
               />
             )}
@@ -468,12 +528,10 @@ export default function App() {
                 user={user}
                 authReady={authReady}
                 primaryUpi={profile.primaryUpi}
-                seededDemo={profile.seededDemo}
                 accounts={accounts}
                 totalBalance={totalBalance}
                 onSignIn={handleSignIn}
                 onSignOut={handleSignOut}
-                onSeedDemoData={handleSeedDemo}
                 onAddAccount={handleAddAccount}
                 onUpdateAccountBalance={handleUpdateAccountBalance}
                 onDeleteAccount={handleDeleteAccount}

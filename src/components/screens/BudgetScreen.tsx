@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import type { BudgetAccent, BudgetItem, TransactionItem } from '../../types/finance';
+import { BUDGET_CATEGORY_TEMPLATES } from '../../data/defaultData';
+import type { BudgetAccent, BudgetItem, ExpenseCategory, TransactionItem } from '../../types/finance';
 import { formatINR } from '../../utils/formatters';
 
 interface BudgetScreenProps {
   monthLabel: string;
+  ownerId: string;
   monthlyBudget: number;
   budgets: BudgetItem[];
   transactions: TransactionItem[];
   onUpdateMonthlyBudget: (newLimit: number) => void;
   onUpdateCategoryBudget: (budget: BudgetItem, newLimit: number) => void;
+  onDeleteCategoryBudget: (budgetId: string) => void;
   onOpenCustomizer: () => void;
 }
 
@@ -40,17 +43,23 @@ const ACCENT_STYLES: Record<
 
 export function BudgetScreen({
   monthLabel,
+  ownerId,
   monthlyBudget,
   budgets,
   transactions,
   onUpdateMonthlyBudget,
   onUpdateCategoryBudget,
+  onDeleteCategoryBudget,
   onOpenCustomizer,
 }: BudgetScreenProps) {
   const [editingMonthly, setEditingMonthly] = useState(false);
   const [monthlyInput, setMonthlyInput] = useState(String(monthlyBudget));
   const [editingBudget, setEditingBudget] = useState<BudgetItem | null>(null);
   const [categoryInput, setCategoryInput] = useState('');
+
+  const [addingCategoryOpen, setAddingCategoryOpen] = useState(false);
+  const [selectedNewCat, setSelectedNewCat] = useState<ExpenseCategory>('Food');
+  const [newCatLimit, setNewCatLimit] = useState('');
 
   const decExpenses = transactions.filter(
     (t) => t.type === 'expense' && t.monthKey === '2026-12'
@@ -60,14 +69,18 @@ export function BudgetScreen({
     monthlyBudget > 0 ? Math.min(100, Math.round((totalSpent / monthlyBudget) * 100)) : 0;
   const remaining = Math.max(0, monthlyBudget - totalSpent);
 
+  const availableTemplates = BUDGET_CATEGORY_TEMPLATES.filter(
+    (tpl) => !budgets.some((b) => b.category === tpl.category)
+  );
+
   const openMonthlyEditor = () => {
-    setMonthlyInput(String(monthlyBudget));
+    setMonthlyInput(monthlyBudget > 0 ? String(monthlyBudget) : '');
     setEditingMonthly(true);
   };
 
   const handleSaveMonthly = () => {
-    const val = Number(monthlyInput);
-    if (Number.isFinite(val) && val > 0) {
+    const val = monthlyInput.trim() === '' ? 0 : Number(monthlyInput);
+    if (Number.isFinite(val) && val >= 0) {
       onUpdateMonthlyBudget(Math.round(val));
       setEditingMonthly(false);
     }
@@ -85,6 +98,35 @@ export function BudgetScreen({
       onUpdateCategoryBudget(editingBudget, Math.round(val));
       setEditingBudget(null);
     }
+  };
+
+  const openAddCategoryModal = () => {
+    if (availableTemplates.length > 0) {
+      setSelectedNewCat(availableTemplates[0].category);
+    }
+    setNewCatLimit('');
+    setAddingCategoryOpen(true);
+  };
+
+  const handleCreateCategoryBudget = () => {
+    const val = Number(newCatLimit);
+    if (!Number.isFinite(val) || val <= 0) return;
+    const tpl =
+      BUDGET_CATEGORY_TEMPLATES.find((t) => t.category === selectedNewCat) ||
+      BUDGET_CATEGORY_TEMPLATES[0];
+
+    const item: BudgetItem = {
+      id: tpl.id,
+      ownerId,
+      category: tpl.category,
+      limit: Math.round(val),
+      icon: tpl.icon,
+      accent: tpl.accent,
+      order: tpl.order,
+    };
+    onUpdateCategoryBudget(item, Math.round(val));
+    setNewCatLimit('');
+    setAddingCategoryOpen(false);
   };
 
   return (
@@ -130,7 +172,7 @@ export function BudgetScreen({
                   </p>
                 </div>
                 <span className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm tabular-nums">
-                  {spentPct}% Spent
+                  {monthlyBudget > 0 ? `${spentPct}% Spent` : 'Tap to Set'}
                 </span>
               </div>
 
@@ -155,9 +197,15 @@ export function BudgetScreen({
         <section aria-label="Category Budgets" className="flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between">
             <h2 className="font-headline text-title-md text-on-surface">Category Budgets</h2>
-            <span className="font-body text-body-sm text-on-surface-secondary">
-              Tap to adjust
-            </span>
+            {availableTemplates.length > 0 && (
+              <button
+                type="button"
+                onClick={openAddCategoryModal}
+                className="font-label text-label-sm text-neon-lime hover:underline cursor-pointer"
+              >
+                + Add Budget
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col gap-gutter-md">
@@ -210,6 +258,21 @@ export function BudgetScreen({
                 </button>
               );
             })}
+
+            {budgets.length === 0 && (
+              <div className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md glass-card">
+                <p className="font-body text-body-md text-on-surface-secondary">
+                  No category budgets set yet. Create budgets for the categories you want to track.
+                </p>
+                <button
+                  type="button"
+                  onClick={openAddCategoryModal}
+                  className="px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer hover:opacity-90 transition-opacity"
+                >
+                  + Add Category Budget
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -226,7 +289,7 @@ export function BudgetScreen({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-headline-md text-on-surface">
-                Edit Monthly Budget
+                Set Monthly Budget
               </h2>
               <button
                 type="button"
@@ -239,10 +302,10 @@ export function BudgetScreen({
             </div>
             <input
               type="number"
-              min="1"
+              min="0"
               value={monthlyInput}
               onChange={(e) => setMonthlyInput(e.target.value)}
-              placeholder="Monthly limit in ₹"
+              placeholder="Monthly limit in ₹ (e.g. 25000)"
               className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
             />
             <button
@@ -251,6 +314,66 @@ export function BudgetScreen({
               className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
             >
               Save Budget Limit
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Add Category Budget Modal */}
+      {addingCategoryOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg"
+          onClick={() => setAddingCategoryOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                Add Category Budget
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setAddingCategoryOpen(false)}
+                className="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md">close</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-gutter-xs">
+              {availableTemplates.map((tpl) => (
+                <button
+                  key={tpl.category}
+                  type="button"
+                  onClick={() => setSelectedNewCat(tpl.category)}
+                  className={`px-gutter-md py-gutter-xs rounded-full font-label text-label-sm cursor-pointer transition-colors ${
+                    selectedNewCat === tpl.category
+                      ? 'bg-neon-lime text-on-neon-lime'
+                      : 'bg-surface-secondary text-on-surface-secondary hover:text-on-surface'
+                  }`}
+                >
+                  {tpl.category}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="number"
+              min="1"
+              value={newCatLimit}
+              onChange={(e) => setNewCatLimit(e.target.value)}
+              placeholder="Category limit in ₹"
+              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+            />
+            <button
+              type="button"
+              onClick={handleCreateCategoryBudget}
+              className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
+            >
+              Add Category Budget
             </button>
           </div>
         </div>
@@ -287,13 +410,25 @@ export function BudgetScreen({
               placeholder="Category limit in ₹"
               className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
             />
-            <button
-              type="button"
-              onClick={handleSaveCategory}
-              className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
-            >
-              Update Category Limit
-            </button>
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteCategoryBudget(editingBudget.id);
+                  setEditingBudget(null);
+                }}
+                className="w-full py-gutter-md rounded-full bg-surface-elevated text-on-surface font-label text-label-lg cursor-pointer"
+              >
+                Remove
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveCategory}
+                className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
+              >
+                Save Limit
+              </button>
+            </div>
           </div>
         </div>
       )}

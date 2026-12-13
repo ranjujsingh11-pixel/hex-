@@ -12,11 +12,6 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import {
-  DEFAULT_ACCOUNTS,
-  DEFAULT_BUDGETS,
-  DEFAULT_TRANSACTIONS,
-} from '../data/defaultData';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
   AccountItem,
@@ -41,8 +36,8 @@ export async function ensureUserProfile(user: {
         uid: user.uid,
         displayName: String(data.displayName || user.displayName || 'NEX User'),
         email: String(data.email || user.email || ''),
-        primaryUpi: String(data.primaryUpi || 'aarav@okaxis'),
-        monthlyBudget: Number(data.monthlyBudget) || 55000,
+        primaryUpi: String(data.primaryUpi || 'user@okaxis'),
+        monthlyBudget: Number.isFinite(Number(data.monthlyBudget)) ? Number(data.monthlyBudget) : 0,
         seededDemo: Boolean(data.seededDemo),
       };
     }
@@ -57,7 +52,7 @@ export async function ensureUserProfile(user: {
       displayName,
       email,
       primaryUpi,
-      monthlyBudget: 55000,
+      monthlyBudget: 0,
       seededDemo: false,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -68,7 +63,7 @@ export async function ensureUserProfile(user: {
       displayName,
       email,
       primaryUpi,
-      monthlyBudget: 55000,
+      monthlyBudget: 0,
       seededDemo: false,
     };
   } catch (error) {
@@ -95,8 +90,8 @@ export function subscribeUserCollections(
           uid,
           displayName: String(d.displayName || 'NEX User'),
           email: String(d.email || ''),
-          primaryUpi: String(d.primaryUpi || 'aarav@okaxis'),
-          monthlyBudget: Number(d.monthlyBudget) || 55000,
+          primaryUpi: String(d.primaryUpi || 'user@okaxis'),
+          monthlyBudget: Number.isFinite(Number(d.monthlyBudget)) ? Number(d.monthlyBudget) : 0,
           seededDemo: Boolean(d.seededDemo),
         });
       }
@@ -208,51 +203,7 @@ export function subscribeUserCollections(
   };
 }
 
-export async function seedSampleLedgerForUser(uid: string): Promise<void> {
-  const userRef = doc(db, 'users', uid);
-  try {
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists() && userSnap.data().seededDemo === true) {
-      return;
-    }
 
-    const batch = writeBatch(db);
-    for (const acc of DEFAULT_ACCOUNTS) {
-      const ref = doc(db, 'users', uid, 'accounts', acc.id);
-      batch.set(ref, {
-        ...acc,
-        ownerId: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    for (const bud of DEFAULT_BUDGETS) {
-      const ref = doc(db, 'users', uid, 'budgets', bud.id);
-      batch.set(ref, {
-        ...bud,
-        ownerId: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    for (const tx of DEFAULT_TRANSACTIONS) {
-      const ref = doc(db, 'users', uid, 'transactions', tx.id);
-      batch.set(ref, {
-        ...tx,
-        ownerId: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    batch.update(userRef, {
-      seededDemo: true,
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
-  }
-}
 
 export async function createTransactionInFirestore(
   uid: string,
@@ -395,6 +346,18 @@ export async function updateBudgetLimitInFirestore(
   }
 }
 
+export async function deleteBudgetFromFirestore(
+  uid: string,
+  budgetId: string
+): Promise<void> {
+  const path = `users/${uid}/budgets/${budgetId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'budgets', budgetId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function updateUserProfileSettings(
   uid: string,
   updates: { primaryUpi?: string; monthlyBudget?: number }
@@ -407,7 +370,7 @@ export async function updateUserProfileSettings(
     if (typeof updates.primaryUpi === 'string') {
       payload.primaryUpi = sanitizeString(updates.primaryUpi, 80);
     }
-    if (typeof updates.monthlyBudget === 'number' && updates.monthlyBudget > 0) {
+    if (typeof updates.monthlyBudget === 'number' && updates.monthlyBudget >= 0) {
       payload.monthlyBudget = updates.monthlyBudget;
     }
     await updateDoc(doc(db, 'users', uid), payload);
