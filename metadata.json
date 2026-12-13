@@ -1,0 +1,6 @@
+{
+  "name": "SpendSense AI",
+  "description": "Personal finance and cashflow tracker with festive winter glassmorphism, category budgets, 6-month analytics, and AI monthly summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

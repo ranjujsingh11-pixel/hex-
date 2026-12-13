@@ -1,0 +1,508 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity — SpendSense AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="7804be4d0af5f682===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#08080D',
+        'surface-secondary': '#12121B',
+        'surface-card': '#191923',
+        'surface-elevated': '#222230',
+        'on-surface': '#FFFFFF',
+        'on-surface-secondary': '#A5A5B5',
+        'outline': '#302F3A',
+        'outline-subtle': '#222230',
+        'neon-lime': '#C8B5FF',
+        'on-neon-lime': '#200C4E',
+        'neon-lime-container': '#352564',
+        'on-neon-lime-container': '#E8DDFF',
+        'soft-lavender': '#E3E1EF',
+        'on-soft-lavender': '#1B1B25',
+        'soft-lavender-container': '#222230',
+        'on-soft-lavender-container': '#E3E1EF',
+        'coral': '#A5A5B5',
+        'on-coral': '#08080D',
+        'coral-container': '#222230',
+        'on-coral-container': '#FFFFFF',
+        'cyan': '#E3E1EF',
+        'on-cyan': '#1B1B25',
+        'cyan-container': '#222230',
+        'on-cyan-container': '#E3E1EF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+        'nav-clearance': '104px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Radio Canada Big"', 'sans-serif'],
+        'label': ['"Radio Canada Big"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'chart-draw': '700ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'chart-draw': '80ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'chart-draw': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .glass-backdrop {
+      background-image:
+        radial-gradient(circle at 50% 6%, rgba(200, 181, 255, 0.20) 0%, transparent 46%),
+        radial-gradient(circle at 14% 62%, rgba(200, 181, 255, 0.10) 0%, transparent 42%);
+    }
+    .glass-card {
+      background: linear-gradient(155deg, rgba(34, 34, 48, 0.62) 0%, rgba(22, 22, 34, 0.48) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-color: rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.34);
+    }
+    .glass-nav {
+      background: rgba(18, 18, 27, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 18px 40px rgba(0, 0, 0, 0.58);
+    }
+    .snow-cap {
+      position: relative;
+    }
+    .snow-bank {
+      position: absolute;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+    }
+    .nav-tab-active {
+      background: radial-gradient(circle at 50% 35%, rgba(200, 181, 255, 0.28) 0%, rgba(200, 181, 255, 0.10) 75%, transparent 100%);
+      box-shadow: 0 0 18px rgba(200, 181, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      color: #E8DDFF;
+      animation: navPillGlow 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .nav-tab-item {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+    .nav-tab-item:hover, .nav-tab-item:focus-visible {
+      background: rgba(200, 181, 255, 0.14);
+      color: #E8DDFF;
+      box-shadow: 0 0 14px rgba(200, 181, 255, 0.38);
+      transform: translateY(-1px);
+    }
+    @keyframes navPillGlow {
+      0% { transform: scale(0.9); box-shadow: 0 0 6px rgba(200, 181, 255, 0.15); }
+      65% { transform: scale(1.04); box-shadow: 0 0 22px rgba(200, 181, 255, 0.58); }
+      100% { transform: scale(1); box-shadow: 0 0 18px rgba(200, 181, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    }
+    .xmas-sky {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      overflow: hidden;
+    }
+    .xmas-santa {
+      position: absolute;
+      top: 6px;
+      left: 0;
+      width: 152px;
+      height: 36px;
+      color: #E8DDFF;
+      filter: drop-shadow(0 2px 10px rgba(200, 181, 255, 0.55));
+      animation: santaRide 15s linear infinite;
+      animation-delay: -3s;
+    }
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.98) 0%, rgba(200, 181, 255, 0.72) 65%, transparent 100%);
+      box-shadow: 0 0 8px rgba(232, 221, 255, 0.65);
+      animation: snowfall linear infinite;
+    }
+    .snowflake-glyph {
+      position: absolute;
+      top: -18px;
+      color: rgba(232, 221, 255, 0.85);
+      text-shadow: 0 0 8px rgba(200, 181, 255, 0.7);
+      line-height: 1;
+      animation: snowfallSpin linear infinite;
+    }
+    @keyframes santaRide {
+      0% { transform: translateX(-160px) translateY(3px); opacity: 0; }
+      10% { opacity: 0.95; }
+      45% { transform: translateX(110px) translateY(-3px); opacity: 0.95; }
+      90% { opacity: 0.92; }
+      100% { transform: translateX(410px) translateY(3px); opacity: 0; }
+    }
+    @keyframes snowfall {
+      0% { transform: translateY(-2vh) translateX(0); opacity: 0; }
+      10% { opacity: var(--sf-op, 0.85); }
+      90% { opacity: var(--sf-op, 0.85); }
+      100% { transform: translateY(104vh) translateX(var(--sf-drift, 16px)); opacity: 0; }
+    }
+    @keyframes snowfallSpin {
+      0% { transform: translateY(-2vh) translateX(0) rotate(0deg); opacity: 0; }
+      10% { opacity: var(--sf-op, 0.78); }
+      90% { opacity: var(--sf-op, 0.78); }
+      100% { transform: translateY(104vh) translateX(var(--sf-drift, 16px)) rotate(180deg); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .xmas-santa, .snowflake, .snowflake-glyph, .nav-tab-active { animation: none; }
+      .xmas-santa { transform: translateX(118px) translateY(0); opacity: 0.92; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-neon-lime selection:text-on-neon-lime">
+  <div class="min-h-screen max-w-md mx-auto bg-surface glass-backdrop flex flex-col relative pb-nav-clearance">
+
+    <!-- Christmas Snowfall & Flying Santa Overlay -->
+    <div class="xmas-sky" aria-hidden="true">
+      <span class="snowflake" style="left:5%;width:5px;height:5px;animation-duration:9s;animation-delay:-1.2s;--sf-op:0.88;--sf-drift:14px;"></span>
+      <span class="snowflake-glyph" style="left:11%;font-size:13px;animation-duration:11.5s;animation-delay:-5.8s;--sf-op:0.78;--sf-drift:-12px;">❄</span>
+      <span class="snowflake" style="left:16%;width:7px;height:7px;animation-duration:8.5s;animation-delay:-3.4s;--sf-op:0.92;--sf-drift:18px;"></span>
+      <span class="snowflake" style="left:23%;width:4px;height:4px;animation-duration:10.5s;animation-delay:-7.6s;--sf-op:0.75;--sf-drift:-14px;"></span>
+      <span class="snowflake-glyph" style="left:28%;font-size:11px;animation-duration:12.5s;animation-delay:-2.1s;--sf-op:0.72;--sf-drift:15px;">❄</span>
+      <span class="snowflake" style="left:35%;width:6px;height:6px;animation-duration:9.2s;animation-delay:-6.2s;--sf-op:0.9;--sf-drift:12px;"></span>
+      <span class="snowflake-glyph" style="left:48%;font-size:14px;animation-duration:10s;animation-delay:-8.3s;--sf-op:0.82;--sf-drift:10px;">❄</span>
+      <span class="snowflake" style="left:60%;width:5px;height:5px;animation-duration:9.8s;animation-delay:-5.1s;--sf-op:0.85;--sf-drift:-12px;"></span>
+      <span class="snowflake-glyph" style="left:67%;font-size:12px;animation-duration:12s;animation-delay:-9.4s;--sf-op:0.76;--sf-drift:16px;">❄</span>
+      <span class="snowflake" style="left:72%;width:7px;height:7px;animation-duration:8.8s;animation-delay:-3.9s;--sf-op:0.92;--sf-drift:-15px;"></span>
+      <span class="snowflake-glyph" style="left:84%;font-size:13px;animation-duration:10.4s;animation-delay:-2.7s;--sf-op:0.8;--sf-drift:-14px;">❄</span>
+      <span class="snowflake" style="left:91%;width:6px;height:6px;animation-duration:9.4s;animation-delay:-0.6s;--sf-op:0.86;--sf-drift:-12px;"></span>
+      <svg class="xmas-santa" viewBox="0 0 220 52" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="8" cy="30" r="1.4" opacity="0.5"></circle>
+        <circle cx="18" cy="26" r="1.8" opacity="0.65"></circle>
+        <circle cx="29" cy="32" r="1.3" opacity="0.55"></circle>
+        <path d="M36 37 C46 43 68 43 82 37 L86 33 L82 33 C76 38 48 39 40 34 Z" opacity="0.95"></path>
+        <path d="M44 34 L46 23 C46 21 49 21 51 23 L56 26 L68 25 C73 25 76 28 77 33 Z" opacity="0.9"></path>
+        <circle cx="54" cy="18" r="4.5"></circle>
+        <path d="M50 15 L54 9 L59 15 Z"></path>
+        <circle cx="59" cy="11" r="1.6"></circle>
+        <path d="M49 22 C45 20 42 22 43 27 L47 32 L54 31 Z" opacity="0.8"></path>
+        <path d="M77 28 L126 24 M77 29 L166 22" stroke="currentColor" stroke-width="0.9" fill="none" opacity="0.55"></path>
+        <path d="M122 25 C127 21 136 21 141 24 L145 19 L147 22 L144 27 L149 34 L146 35 L141 29 L130 30 L125 36 L122 35 L126 28 L119 26 Z"></path>
+        <path d="M144 19 L141 13 M144 19 L147 13 M143 16 L140 15 M146 16 L149 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"></path>
+        <path d="M162 23 C167 19 176 19 181 22 L185 17 L187 20 L184 25 L189 32 L186 33 L181 27 L170 28 L165 34 L162 33 L166 26 L159 24 Z"></path>
+        <path d="M184 17 L181 11 M184 17 L187 11 M183 14 L180 13 M186 14 L189 13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"></path>
+      </svg>
+    </div>
+
+    <!-- Top Header & Centered Spend Summary -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-sm flex flex-col items-center relative">
+      <a href="../accounts/Accounts.html" aria-label="Accounts &amp; Settings" class="absolute left-page-margin top-gutter-xl w-10 h-10 rounded-full bg-surface-card border border-outline-subtle flex items-center justify-center text-on-surface glass-card">
+        <span class="material-symbols-outlined text-title-md">tune</span>
+      </a>
+      <button type="button" class="mt-gutter-lg inline-flex items-center gap-gutter-xs text-on-surface-secondary font-body text-body-md">
+        <span data-design-text-token="body-md">This month</span>
+        <span class="material-symbols-outlined text-title-sm">keyboard_arrow_down</span>
+      </button>
+      <h1 class="font-display text-display-lg-mobile text-on-surface tabular-nums mt-gutter-xs" data-design-text-token="display-lg-mobile">₹32,450</h1>
+      <div class="inline-flex items-center gap-gutter-xs mt-gutter-xs">
+        <span class="w-4 h-4 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center">
+          <span class="material-symbols-outlined text-label-sm">arrow_downward</span>
+        </span>
+        <span class="font-label text-label-sm text-neon-lime tabular-nums" data-design-text-token="label-sm">12% from Nov</span>
+      </div>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-lg pb-20">
+
+      <!-- Daily Spend Bar Chart -->
+      <section aria-label="Daily Spending Bars" class="pt-gutter-sm">
+        <div class="relative flex items-end gap-gutter-sm">
+          <!-- Vertical Day Bars -->
+          <div class="flex-1 relative h-40 flex items-end justify-between gap-[3px] pb-gutter-xs">
+            <!-- Average dashed line -->
+            <div class="absolute left-0 right-0 bottom-[38%] border-t border-dashed border-outline pointer-events-none"></div>
+            <!-- 16 sample day columns across month -->
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[28%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[42%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[18%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[34%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[56%] rounded-full bg-neon-lime"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[22%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[44%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[88%] rounded-full bg-neon-lime"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[30%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60 flex items-end"><div class="w-full h-[46%] rounded-full bg-on-surface"></div></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+            <div class="w-1.5 h-full rounded-full bg-surface-secondary/60"></div>
+          </div>
+          <!-- Y-axis markers -->
+          <div class="h-40 flex flex-col justify-between items-end font-mono text-mono-sm text-on-surface-secondary tabular-nums pb-gutter-xs">
+            <span data-design-text-token="mono-sm">4.9k</span>
+            <span class="text-on-surface border-b border-dashed border-outline pb-0.5" data-design-text-token="mono-sm">1.1k</span>
+            <span data-design-text-token="mono-sm">0</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pr-10 font-mono text-mono-sm text-on-surface-secondary tabular-nums">
+          <span data-design-text-token="mono-sm">1</span>
+          <span data-design-text-token="mono-sm">9</span>
+          <span data-design-text-token="mono-sm">16</span>
+          <span data-design-text-token="mono-sm">24</span>
+          <span data-design-text-token="mono-sm">31</span>
+        </div>
+      </section>
+
+      <!-- Snow-Capped Filter Pills -->
+      <section aria-label="Activity Filters" class="flex items-center gap-gutter-sm overflow-x-auto pt-gutter-xs pb-gutter-xs">
+        <button type="button" data-tx-filter="all" aria-pressed="true" class="tx-filter snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm">
+          <span data-design-text-token="label-sm">All</span>
+        </button>
+        <button type="button" data-tx-filter="income" aria-pressed="false" class="tx-filter snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface font-label text-label-sm glass-card">
+          <span data-design-text-token="label-sm">Income</span>
+        </button>
+        <button type="button" data-tx-filter="expense" aria-pressed="false" class="tx-filter snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface font-label text-label-sm glass-card">
+          <span data-design-text-token="label-sm">Expenses</span>
+        </button>
+        <button type="button" class="snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface font-label text-label-sm glass-card">
+          <span data-design-text-token="label-sm">Sort by</span>
+        </button>
+      </section>
+
+      <!-- Date-Grouped Transactions -->
+      <section aria-label="Recent Activity" class="flex flex-col gap-gutter-lg">
+
+        <!-- Group 1: Today -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between px-gutter-xs">
+            <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Thursday, 10 Dec</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary tabular-nums" data-design-text-token="mono-sm">₹1,305</span>
+          </div>
+          <div class="relative bg-surface-card border border-outline-subtle rounded-xl divide-y divide-outline-subtle glass-card">
+            <svg class="snow-bank -top-3 left-2 right-2 w-[calc(100%-16px)] h-5" viewBox="0 0 342 22" preserveAspectRatio="none" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="snowGradCard" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FFFFFF"></stop>
+                  <stop offset="65%" stop-color="#E8DDFF"></stop>
+                  <stop offset="100%" stop-color="#C8B5FF"></stop>
+                </linearGradient>
+              </defs>
+              <path d="M2 12 C18 3, 46 2, 74 7 C98 11, 128 3, 162 7 C192 10, 224 3, 260 7 C290 10, 318 4, 340 12 C336 16, 326 14, 316 13 C300 11, 286 15, 270 13 C262 12, 258 20, 255 22 C252 20, 251 12, 236 12 C214 12, 194 16, 172 13 C152 10, 134 15, 114 13 C102 12, 98 20, 95 22 C92 20, 91 12, 76 12 C56 12, 38 15, 20 13 C10 12, 5 15, 2 12 Z" fill="url(#snowGradCard)"></path>
+            </svg>
+            <div class="tx-row p-gutter-lg flex items-center justify-between gap-gutter-md" data-type="expense" data-search="swiggy instamart food">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-xl bg-surface-elevated text-on-surface flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md">restaurant</span>
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Swiggy Instamart</span>
+                  <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">UPI · 9:42 AM</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">-₹840</span>
+            </div>
+            <div class="tx-row p-gutter-lg flex items-center justify-between gap-gutter-md" data-type="expense" data-search="uber premier transport">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-xl bg-surface-elevated text-on-surface flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md">directions_car</span>
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Uber Premier</span>
+                  <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">UPI · 8:15 PM</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">-₹465</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 2: Earlier -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between px-gutter-xs">
+            <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Tuesday, 8 Dec</span>
+            <span class="font-mono text-mono-sm text-on-surface-secondary tabular-nums" data-design-text-token="mono-sm">+₹1,06,420</span>
+          </div>
+          <div class="bg-surface-card border border-outline-subtle rounded-xl divide-y divide-outline-subtle glass-card">
+            <div class="tx-row p-gutter-lg flex items-center justify-between gap-gutter-md" data-type="income" data-search="technova payroll salary">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-xl bg-neon-lime-container text-on-neon-lime-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md">account_balance</span>
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">TechNova Payroll</span>
+                  <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Bank · 6:00 PM</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-neon-lime tabular-nums" data-design-text-token="title-md">+₹1,12,500</span>
+            </div>
+            <div class="tx-row p-gutter-lg flex items-center justify-between gap-gutter-md" data-type="expense" data-search="apple store india shopping">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-xl bg-surface-elevated text-on-surface flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md">devices</span>
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Apple Store India</span>
+                  <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">Card · 3:20 PM</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">-₹4,900</span>
+            </div>
+            <div class="tx-row p-gutter-lg flex items-center justify-between gap-gutter-md" data-type="expense" data-search="bookmyshow entertainment">
+              <div class="flex items-center gap-gutter-md">
+                <span class="w-10 h-10 rounded-xl bg-surface-elevated text-on-surface flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md">movie</span>
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">BookMyShow</span>
+                  <span class="font-body text-body-sm text-on-surface-secondary" data-design-text-token="body-sm">UPI · 7:50 PM</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">-₹1,180</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Snow-Capped Quick Add Button -->
+    <button id="open-quick-add" type="button" aria-label="Add Transaction" class="fixed bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center shadow-2xl">
+      <svg class="snow-bank -top-2.5 left-0 w-full h-5" viewBox="0 0 56 20" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="snowGradFab" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF"></stop>
+            <stop offset="70%" stop-color="#E8DDFF"></stop>
+            <stop offset="100%" stop-color="#C8B5FF"></stop>
+          </linearGradient>
+        </defs>
+        <path d="M5 13 C8 4, 18 2, 28 3 C38 4, 48 5, 51 13 C48 16, 44 12, 39 11 C34 10, 29 14, 24 12 C20 11, 18 17, 16 19 C14 17, 14 11, 10 12 C7 13, 6 15, 5 13 Z" fill="url(#snowGradFab)"></path>
+      </svg>
+      <span class="material-symbols-outlined text-headline-md">add</span>
+    </button>
+
+    <!-- Quick Add Modal -->
+    <div id="quick-add-modal" hidden class="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg">
+      <div class="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Quick Add</h2>
+          <button id="close-quick-add" type="button" aria-label="Close" class="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md">close</span>
+          </button>
+        </div>
+        <input id="qa-title" type="text" placeholder="Merchant (e.g. Blue Tokai)" class="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary">
+        <input id="qa-amount" type="number" placeholder="Amount in ₹" class="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary">
+        <button id="qa-submit" type="button" class="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg">
+          <span data-design-text-token="label-lg">Save Expense</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Frosted 5-Tab Taskbar (Icon + Label + Snowdrift + Active Glow) -->
+    <nav aria-label="Main Navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[366px] z-40 bg-surface-secondary border border-outline rounded-full px-gutter-sm py-gutter-xs grid grid-cols-5 items-center shadow-2xl glass-nav">
+      <svg class="snow-bank -top-3.5 left-3 right-3 w-[calc(100%-24px)] h-6" viewBox="0 0 342 26" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="snowGradNav" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF"></stop>
+            <stop offset="65%" stop-color="#E8DDFF"></stop>
+            <stop offset="100%" stop-color="#C8B5FF"></stop>
+          </linearGradient>
+        </defs>
+        <path d="M4 15 C12 5, 32 2, 48 9 C60 14, 72 4, 90 7 C106 10, 120 2, 140 8 C156 12, 170 15, 188 9 C204 4, 222 3, 240 9 C254 14, 268 5, 286 8 C302 10, 322 3, 338 14 C332 18, 322 16, 312 15 C298 14, 286 18, 272 15 C262 13, 258 22, 255 24 C252 22, 251 14, 238 14 C222 14, 206 18, 190 15 C174 12, 160 17, 144 14 C132 12, 126 22, 123 25 C120 22, 119 14, 104 14 C88 14, 74 18, 58 15 C42 13, 28 18, 14 16 C8 15, 5 17, 4 15 Z" fill="url(#snowGradNav)"></path>
+      </svg>
+      <a href="../transaction-history/TransactionHistory.html" aria-current="page" class="nav-tab-active flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full">
+        <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;">receipt_long</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Activity</span>
+      </a>
+      <a href="../summary/Summary.html" class="nav-tab-item flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full text-on-surface-secondary">
+        <span class="material-symbols-outlined text-title-md">pie_chart</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Summary</span>
+      </a>
+      <a href="../budget-management/BudgetManagement.html" class="nav-tab-item flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full text-on-surface-secondary">
+        <span class="material-symbols-outlined text-title-md">account_balance_wallet</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Budget</span>
+      </a>
+      <a href="../analytics/Analytics.html" class="nav-tab-item flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full text-on-surface-secondary">
+        <span class="material-symbols-outlined text-title-md">bar_chart</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Analytics</span>
+      </a>
+      <a href="../accounts/Accounts.html" class="nav-tab-item flex flex-col items-center justify-center gap-0.5 py-gutter-xs rounded-full text-on-surface-secondary">
+        <span class="material-symbols-outlined text-title-md">account_balance</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Accounts</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const filters = document.querySelectorAll('.tx-filter');
+      const rows = document.querySelectorAll('.tx-row');
+      filters.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.txFilter;
+          filters.forEach((b) => {
+            b.className = 'tx-filter snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface font-label text-label-sm glass-card';
+            b.setAttribute('aria-pressed', 'false');
+          });
+          btn.className = 'tx-filter snow-cap shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm';
+          btn.setAttribute('aria-pressed', 'true');
+          rows.forEach((row) => { row.hidden = !(mode === 'all' || row.dataset.type === mode); });
+        });
+      });
+
+      const modal = document.getElementById('quick-add-modal');
+      document.getElementById('open-quick-add').addEventListener('click', () => { modal.hidden = false; });
+      document.getElementById('close-quick-add').addEventListener('click', () => { modal.hidden = true; });
+      document.getElementById('qa-submit').addEventListener('click', () => { modal.hidden = true; });
+    })();
+  </script>
+
+
+</body></html>

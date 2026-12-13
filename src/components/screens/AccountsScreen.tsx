@@ -1,0 +1,519 @@
+import { useState } from 'react';
+import type { User } from 'firebase/auth';
+import type { AccountItem, AccountKind } from '../../types/finance';
+import { createSafeId, formatINR } from '../../utils/formatters';
+
+interface AccountsScreenProps {
+  user: User | null;
+  authReady: boolean;
+  primaryUpi: string;
+  seededDemo: boolean;
+  accounts: AccountItem[];
+  totalBalance: number;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onSeedDemoData: () => void;
+  onAddAccount: (account: AccountItem) => void;
+  onUpdateAccountBalance: (accountId: string, newBalance: number) => void;
+  onDeleteAccount: (accountId: string) => void;
+  onUpdatePrimaryUpi: (upi: string) => void;
+  onOpenCustomizer: () => void;
+}
+
+export function AccountsScreen({
+  user,
+  authReady,
+  primaryUpi,
+  seededDemo,
+  accounts,
+  totalBalance,
+  onSignIn,
+  onSignOut,
+  onSeedDemoData,
+  onAddAccount,
+  onUpdateAccountBalance,
+  onDeleteAccount,
+  onUpdatePrimaryUpi,
+  onOpenCustomizer,
+}: AccountsScreenProps) {
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [accName, setAccName] = useState('');
+  const [accKind, setAccKind] = useState<AccountKind>('bank');
+  const [accLastFour, setAccLastFour] = useState('');
+  const [accBalance, setAccBalance] = useState('');
+
+  const [editingAccount, setEditingAccount] = useState<AccountItem | null>(null);
+  const [editBalInput, setEditBalInput] = useState('');
+
+  const [editingUpi, setEditingUpi] = useState(false);
+  const [upiInput, setUpiInput] = useState(primaryUpi);
+
+  const bankAccounts = accounts.filter((a) => a.kind === 'bank');
+  const cardsAndWallets = accounts.filter((a) => a.kind !== 'bank');
+  const activeCount = accounts.filter((a) => a.balance >= 0).length;
+
+  const handleLinkSubmit = () => {
+    const cleanName = accName.trim();
+    const numericBalance = Number(accBalance);
+    if (!cleanName || !Number.isFinite(numericBalance)) return;
+
+    const cleanLastFour = accLastFour.replace(/\D/g, '').slice(0, 4);
+    const icon =
+      accKind === 'bank'
+        ? 'account_balance'
+        : accKind === 'card'
+        ? 'credit_card'
+        : 'wallet';
+
+    const subtitle =
+      accKind === 'wallet'
+        ? 'Manual tracking'
+        : cleanLastFour
+        ? `•••• ${cleanLastFour}`
+        : accKind === 'card'
+        ? 'Credit Card'
+        : 'Linked Bank';
+
+    onAddAccount({
+      id: createSafeId('acc'),
+      ownerId: user?.uid || 'local_preview',
+      name: cleanName.slice(0, 60),
+      kind: accKind,
+      lastFour: cleanLastFour,
+      subtitle,
+      balance: numericBalance,
+      isPrimary: false,
+      icon,
+    });
+    setAccName('');
+    setAccLastFour('');
+    setAccBalance('');
+    setLinkOpen(false);
+  };
+
+  return (
+    <>
+      <header className="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
+        <div className="flex flex-col">
+          <span className="font-label text-label-sm text-neon-lime uppercase tracking-wider">
+            Connected
+          </span>
+          <h1 className="font-headline text-headline-lg text-on-surface">Accounts</h1>
+        </div>
+        <div className="flex items-center gap-gutter-sm">
+          {authReady && (
+            user ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary hover:text-on-surface glass-card cursor-pointer transition-colors"
+              >
+                Sign out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                Sign in with Google
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={onOpenCustomizer}
+            aria-label="Customize theme and motion"
+            className="w-8 h-8 rounded-full bg-surface-card border border-outline-subtle flex items-center justify-center text-neon-lime glass-card cursor-pointer hover:bg-surface-elevated transition-colors"
+          >
+            <span className="material-symbols-outlined text-title-md">palette</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="px-page-margin flex flex-col gap-section">
+        {/* Combined Net Liquidity Card */}
+        <section aria-label="Combined Accounts Balance">
+          <article className="balance-card-gradient border border-outline-subtle rounded-xl p-gutter-xl flex flex-col gap-gutter-md stretch-row">
+            <div className="flex items-center justify-between">
+              <span className="font-label text-label-sm text-on-surface-secondary uppercase tracking-wider">
+                Total Linked Balance
+              </span>
+              <span className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime-container text-on-neon-lime-container font-label text-label-sm tabular-nums">
+                {activeCount} Active
+              </span>
+            </div>
+            <p className="font-display text-display-lg-mobile text-on-surface tabular-nums">
+              {formatINR(totalBalance, true)}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setUpiInput(primaryUpi);
+                setEditingUpi(true);
+              }}
+              className="text-left font-mono text-mono-sm text-on-surface-secondary hover:text-neon-lime transition-colors cursor-pointer"
+            >
+              Primary UPI: {primaryUpi}
+            </button>
+          </article>
+        </section>
+
+        {/* Cloud Sync / Sample Ledger Action (shown when signed in without seeded data) */}
+        {user && !seededDemo && accounts.length === 0 && (
+          <section aria-label="Cloud Ledger Setup">
+            <article className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-on-surface">
+                  Cloud Ledger Ready
+                </span>
+                <span className="font-body text-body-sm text-on-surface-secondary">
+                  Load the December 2026 sample accounts &amp; budgets or add your own.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onSeedDemoData}
+                className="shrink-0 px-gutter-lg py-gutter-sm rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer"
+              >
+                Load Sample
+              </button>
+            </article>
+          </section>
+        )}
+
+        {/* Bank Accounts */}
+        <section aria-label="Bank Accounts" className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-title-md text-on-surface">Bank Accounts</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setAccKind('bank');
+                setLinkOpen(true);
+              }}
+              className="font-label text-label-sm text-neon-lime hover:underline cursor-pointer"
+            >
+              + Link Bank
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            {bankAccounts.map((acc, idx) => (
+              <button
+                key={acc.id}
+                type="button"
+                onClick={() => {
+                  setEditingAccount(acc);
+                  setEditBalInput(String(acc.balance));
+                }}
+                className="w-full text-left cursor-pointer"
+              >
+                <article
+                  className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card hover:bg-surface-elevated transition-colors stretch-row"
+                  style={{ animationDelay: `${70 + idx * 55}ms` }}
+                >
+                  <div className="flex items-center gap-gutter-md">
+                    <span
+                      className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
+                        acc.isPrimary
+                          ? 'bg-neon-lime-container text-on-neon-lime-container'
+                          : 'bg-soft-lavender-container text-on-soft-lavender-container'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-title-md">{acc.icon}</span>
+                    </span>
+                    <div className="flex flex-col">
+                      <h3 className="font-title text-title-md text-on-surface">{acc.name}</h3>
+                      <span className="font-mono text-mono-sm text-on-surface-secondary">
+                        {acc.subtitle}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-title text-title-md tabular-nums ${
+                      acc.isPrimary ? 'text-neon-lime' : 'text-on-surface'
+                    }`}
+                  >
+                    {formatINR(acc.balance, acc.balance % 1 !== 0)}
+                  </span>
+                </article>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Cards & Wallets */}
+        <section aria-label="Cards and Wallets" className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-title-md text-on-surface">Cards &amp; Wallets</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setAccKind('card');
+                setLinkOpen(true);
+              }}
+              className="font-label text-label-sm text-on-surface-secondary hover:text-neon-lime cursor-pointer"
+            >
+              + Add Card
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            {cardsAndWallets.map((acc, idx) => (
+              <button
+                key={acc.id}
+                type="button"
+                onClick={() => {
+                  setEditingAccount(acc);
+                  setEditBalInput(String(acc.balance));
+                }}
+                className="w-full text-left cursor-pointer"
+              >
+                <article
+                  className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card hover:bg-surface-elevated transition-colors stretch-row"
+                  style={{ animationDelay: `${180 + idx * 55}ms` }}
+                >
+                  <div className="flex items-center gap-gutter-md">
+                    <span className="w-11 h-11 rounded-full bg-surface-elevated text-on-surface flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-title-md">{acc.icon}</span>
+                    </span>
+                    <div className="flex flex-col">
+                      <h3 className="font-title text-title-md text-on-surface">{acc.name}</h3>
+                      <span
+                        className={
+                          acc.kind === 'wallet'
+                            ? 'font-body text-body-sm text-on-surface-secondary'
+                            : 'font-mono text-mono-sm text-on-surface-secondary'
+                        }
+                      >
+                        {acc.subtitle}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-title text-title-md tabular-nums ${
+                      acc.balance < 0 ? 'text-coral' : 'text-on-surface'
+                    }`}
+                  >
+                    {formatINR(acc.balance, acc.balance % 1 !== 0)}
+                  </span>
+                </article>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Appearance & Motion Quick Entry */}
+        <section aria-label="Appearance and Motion">
+          <button
+            type="button"
+            onClick={onOpenCustomizer}
+            className="w-full text-left cursor-pointer"
+          >
+            <article
+              className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card hover:bg-surface-elevated transition-colors stretch-row"
+              style={{ animationDelay: '240ms' }}
+            >
+              <div className="flex items-center gap-gutter-md">
+                <span className="w-11 h-11 rounded-full bg-neon-lime-container text-on-neon-lime-container flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-title-md">palette</span>
+                </span>
+                <div className="flex flex-col">
+                  <h3 className="font-title text-title-md text-on-surface">
+                    Theme, Colors &amp; Animation
+                  </h3>
+                  <span className="font-body text-body-sm text-on-surface-secondary">
+                    Customize palette, glass blur, radius &amp; motion
+                  </span>
+                </div>
+              </div>
+              <span className="material-symbols-outlined text-title-md text-on-surface-secondary">
+                chevron_right
+              </span>
+            </article>
+          </button>
+        </section>
+      </main>
+
+      {/* Link Account Modal */}
+      {linkOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg"
+          onClick={() => setLinkOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">Link Account</h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setLinkOpen(false)}
+                className="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md">close</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-gutter-sm">
+              {(['bank', 'card', 'wallet'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setAccKind(k)}
+                  className={`py-gutter-sm rounded-full font-label text-label-sm capitalize cursor-pointer ${
+                    accKind === k
+                      ? 'bg-neon-lime text-on-neon-lime'
+                      : 'bg-surface-secondary text-on-surface-secondary'
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              maxLength={60}
+              value={accName}
+              onChange={(e) => setAccName(e.target.value)}
+              placeholder="Account Name (e.g. ICICI Coral)"
+              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+            />
+            {accKind !== 'wallet' && (
+              <input
+                type="text"
+                maxLength={4}
+                value={accLastFour}
+                onChange={(e) => setAccLastFour(e.target.value)}
+                placeholder="Last 4 digits (optional)"
+                className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+              />
+            )}
+            <input
+              type="number"
+              value={accBalance}
+              onChange={(e) => setAccBalance(e.target.value)}
+              placeholder="Current Balance in ₹"
+              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+            />
+            <button
+              type="button"
+              onClick={handleLinkSubmit}
+              className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
+            >
+              Link Account
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Account Balance Modal */}
+      {editingAccount && (
+        <div
+          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg"
+          onClick={() => setEditingAccount(null)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                {editingAccount.name}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setEditingAccount(null)}
+                className="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md">close</span>
+              </button>
+            </div>
+            <input
+              type="number"
+              value={editBalInput}
+              onChange={(e) => setEditBalInput(e.target.value)}
+              placeholder="Balance in ₹"
+              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+            />
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteAccount(editingAccount.id);
+                  setEditingAccount(null);
+                }}
+                className="w-full py-gutter-md rounded-full bg-surface-elevated text-on-surface font-label text-label-lg cursor-pointer"
+              >
+                Remove
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const val = Number(editBalInput);
+                  if (Number.isFinite(val)) {
+                    onUpdateAccountBalance(editingAccount.id, val);
+                    setEditingAccount(null);
+                  }
+                }}
+                className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
+              >
+                Update Balance
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Primary UPI Modal */}
+      {editingUpi && (
+        <div
+          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg"
+          onClick={() => setEditingUpi(false)}
+        >
+          <div
+            className="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">Primary UPI ID</h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setEditingUpi(false)}
+                className="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md">close</span>
+              </button>
+            </div>
+            <input
+              type="text"
+              maxLength={80}
+              value={upiInput}
+              onChange={(e) => setUpiInput(e.target.value)}
+              placeholder="name@okaxis"
+              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (upiInput.trim()) {
+                  onUpdatePrimaryUpi(upiInput.trim());
+                  setEditingUpi(false);
+                }
+              }}
+              className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
+            >
+              Save UPI ID
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
