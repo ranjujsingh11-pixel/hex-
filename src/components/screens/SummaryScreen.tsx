@@ -22,9 +22,6 @@ interface SummaryScreenProps {
   dailyAvgSpend: number;
   monthlyBudget: number;
   novExpenses?: number;
-  aiSummary: string;
-  aiLoading: boolean;
-  onRefreshAiSummary: () => void;
   recentTransactions: TransactionItem[];
   allDecTransactions: TransactionItem[];
   onNavigate: (tab: TabId) => void;
@@ -69,9 +66,6 @@ export function SummaryScreen({
   dailyAvgSpend,
   monthlyBudget,
   novExpenses = 0,
-  aiSummary,
-  aiLoading,
-  onRefreshAiSummary,
   recentTransactions,
   allDecTransactions,
   onNavigate,
@@ -217,41 +211,6 @@ export function SummaryScreen({
                 <span className="font-title text-title-md text-soft-lavender tabular-nums">
                   {hidden ? '₹ •••••' : formatINR(saved)}
                 </span>
-              </div>
-            </div>
-          </article>
-        </section>
-
-        {/* AI Executive Digest */}
-        <section aria-label="AI Summary Insight">
-          <article className="bg-surface-card border border-outline-subtle rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md glass-card stretch-row">
-            <div className="flex items-start gap-gutter-md flex-1">
-              <span className="w-10 h-10 rounded-full bg-neon-lime-container text-on-neon-lime-container flex items-center justify-center shrink-0">
-                <span
-                  className="material-symbols-outlined text-title-md"
-                  style={{ fontVariationSettings: "'FILL' 1" }}
-                >
-                  auto_awesome
-                </span>
-              </span>
-              <div className="flex flex-col gap-gutter-xs flex-1">
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <span className="font-label text-label-sm text-neon-lime">
-                    AI Monthly Summary
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onRefreshAiSummary}
-                    disabled={aiLoading}
-                    aria-label="Refresh AI Monthly Summary"
-                    className="font-label text-label-sm text-on-surface-secondary hover:text-neon-lime transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {aiLoading ? 'Analyzing…' : 'Refresh'}
-                  </button>
-                </div>
-                <p className="font-body text-body-md text-on-surface text-pretty">
-                  {aiSummary}
-                </p>
               </div>
             </div>
           </article>

@@ -408,7 +408,7 @@ export function ActivityScreen({
             >
               <p className="font-body text-body-md text-on-surface-secondary">
                 {transactions.length === 0
-                  ? 'No entries recorded yet. Add your first income or expense.'
+                  ? 'No entries recorded yet. Add your first expense.'
                   : 'No matching transactions found.'}
               </p>
               <button

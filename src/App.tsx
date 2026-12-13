@@ -14,7 +14,6 @@ import { BudgetScreen } from './components/screens/BudgetScreen';
 import { SummaryScreen } from './components/screens/SummaryScreen';
 import {
   DEFAULT_ACCOUNTS,
-  DEFAULT_AI_SUMMARY,
   DEFAULT_BUDGETS,
   DEFAULT_PROFILE,
   DEFAULT_TRANSACTIONS,
@@ -102,9 +101,6 @@ export default function App() {
   const [budgets, setBudgets] = useState<BudgetItem[]>(initialLocal.budgets);
   const [transactions, setTransactions] = useState<TransactionItem[]>(initialLocal.transactions);
 
-  // AI Summary State
-  const [aiSummary, setAiSummary] = useState<string>(DEFAULT_AI_SUMMARY);
-  const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   // App Update State
@@ -271,47 +267,6 @@ export default function App() {
     [transactions]
   );
 
-  const handleRefreshAiSummary = useCallback(async () => {
-    setAiLoading(true);
-    setStatusNotice(null);
-    try {
-      const topCategories = budgets.map((b) => ({
-        category: b.category,
-        spent: decTransactions
-          .filter((t) => t.type === 'expense' && t.category === b.category)
-          .reduce((sum, t) => sum + t.amount, 0),
-        limit: b.limit,
-      }));
-
-      const res = await fetch('/api/ai/insight', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          monthLabel: 'Dec 2026',
-          income: monthlyIncome,
-          expenses: monthlyExpenses,
-          saved: monthlySaved,
-          savingsRate,
-          budgetLimit: profile.monthlyBudget,
-          topCategories,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Unable to generate AI insight.');
-      }
-      if (data.summary) {
-        setAiSummary(data.summary);
-      }
-    } catch (err) {
-      setStatusNotice(
-        err instanceof Error ? err.message : 'Unable to generate AI summary right now.'
-      );
-    } finally {
-      setAiLoading(false);
-    }
-  }, [budgets, decTransactions, monthlyIncome, monthlyExpenses, monthlySaved, savingsRate, profile.monthlyBudget]);
-
   const handleAddTransaction = async (tx: TransactionItem) => {
     if (tx.monthKey !== '2026-12') {
       setActivityPeriodMode('all');
@@ -471,9 +426,6 @@ export default function App() {
                 dailyAvgSpend={dailyAvgSpend}
                 monthlyBudget={profile.monthlyBudget}
                 novExpenses={novExpenses}
-                aiSummary={aiSummary}
-                aiLoading={aiLoading}
-                onRefreshAiSummary={handleRefreshAiSummary}
                 recentTransactions={sortedRecentTransactions}
                 allDecTransactions={decTransactions}
                 onNavigate={setActiveTab}

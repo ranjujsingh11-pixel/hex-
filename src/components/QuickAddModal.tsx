@@ -3,7 +3,6 @@ import { CATEGORY_ICONS } from '../data/defaultData';
 import type {
   AccountItem,
   ExpenseCategory,
-  TransactionCategory,
   TransactionItem,
 } from '../types/finance';
 import {
@@ -49,8 +48,7 @@ export function QuickAddModal({
   const todayStr = getTodayDateString();
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
-  const [type, setType] = useState<'expense' | 'income'>('expense');
-  const [category, setCategory] = useState<TransactionCategory>('Food');
+  const [category, setCategory] = useState<ExpenseCategory>('Food');
   const [method, setMethod] = useState<string>('UPI');
   const [accountId, setAccountId] = useState<string>(accounts[0]?.id || '');
   const [entryDate, setEntryDate] = useState<string>(todayStr);
@@ -71,21 +69,12 @@ export function QuickAddModal({
   const lastWeekStr = shiftDateString(todayStr, -7);
   const lastMonthStr = shiftDateString(todayStr, -30);
 
-  const handleTypeChange = (nextType: 'expense' | 'income') => {
-    setType(nextType);
-    if (nextType === 'income') {
-      setCategory('Salary');
-      setMethod('Bank');
-    } else {
-      setCategory('Food');
-      setMethod('UPI');
-    }
-  };
-
   const handleSubmit = () => {
-    const cleanTitle = sanitizeString(title, 80);
     const numAmount = Number(amount);
-    if (!cleanTitle || !Number.isFinite(numAmount) || numAmount <= 0) return;
+    if (!Number.isFinite(numAmount) || numAmount <= 0) return;
+
+    const cleanTitle = sanitizeString(title, 80);
+    const finalTitle = cleanTitle || category;
 
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(entryDate) ? entryDate : todayStr;
     const clampedDate = validDate > todayStr ? todayStr : validDate;
@@ -98,9 +87,9 @@ export function QuickAddModal({
     const tx: TransactionItem = {
       id: createSafeId('tx'),
       ownerId,
-      title: cleanTitle,
+      title: finalTitle,
       amount: Math.round(numAmount * 100) / 100,
-      type,
+      type: 'expense',
       category,
       method,
       icon: CATEGORY_ICONS[category] || 'receipt_long',
@@ -127,7 +116,7 @@ export function QuickAddModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-md text-on-surface">Quick Add</h2>
+          <h2 className="font-headline text-headline-md text-on-surface">Add Expense</h2>
           <button
             type="button"
             aria-label="Close"
@@ -138,40 +127,26 @@ export function QuickAddModal({
           </button>
         </div>
 
-        {/* Income / Expense Toggle */}
-        <div className="grid grid-cols-2 gap-gutter-sm">
-          <button
-            type="button"
-            onClick={() => handleTypeChange('expense')}
-            className={`py-gutter-sm rounded-full font-label text-label-sm cursor-pointer transition-colors ${
-              type === 'expense'
-                ? 'bg-neon-lime text-on-neon-lime'
-                : 'bg-surface-secondary text-on-surface-secondary'
-            }`}
-          >
-            Expense
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTypeChange('income')}
-            className={`py-gutter-sm rounded-full font-label text-label-sm cursor-pointer transition-colors ${
-              type === 'income'
-                ? 'bg-neon-lime text-on-neon-lime'
-                : 'bg-surface-secondary text-on-surface-secondary'
-            }`}
-          >
-            Income
-          </button>
+        {/* Category Selection */}
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-on-surface-secondary">Category</span>
+          <div className="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs">
+            {EXPENSE_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`shrink-0 px-gutter-md py-gutter-xs rounded-full font-label text-label-sm cursor-pointer transition-colors ${
+                  category === cat
+                    ? 'bg-neon-lime-container text-on-neon-lime-container border border-neon-lime/40'
+                    : 'bg-surface-secondary text-on-surface-secondary hover:text-on-surface'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
-
-        <input
-          type="text"
-          maxLength={80}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Merchant (e.g. Blue Tokai)"
-          className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
-        />
 
         <input
           type="number"
@@ -179,6 +154,15 @@ export function QuickAddModal({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder="Amount in ₹"
+          className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
+        />
+
+        <input
+          type="text"
+          maxLength={80}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={`Note / merchant (optional · defaults to ${category})`}
           className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
         />
 
@@ -229,42 +213,6 @@ export function QuickAddModal({
           </div>
         </div>
 
-        {type === 'expense' ? (
-          <div className="flex items-center gap-gutter-xs overflow-x-auto pb-gutter-xs">
-            {EXPENSE_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`shrink-0 px-gutter-md py-gutter-xs rounded-full font-label text-label-sm cursor-pointer transition-colors ${
-                  category === cat
-                    ? 'bg-neon-lime-container text-on-neon-lime-container border border-neon-lime/40'
-                    : 'bg-surface-secondary text-on-surface-secondary'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex items-center gap-gutter-xs">
-            {(['Salary', 'Income'] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`shrink-0 px-gutter-md py-gutter-xs rounded-full font-label text-label-sm cursor-pointer transition-colors ${
-                  category === cat
-                    ? 'bg-neon-lime-container text-on-neon-lime-container border border-neon-lime/40'
-                    : 'bg-surface-secondary text-on-surface-secondary'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="grid grid-cols-4 gap-gutter-xs">
           {PAYMENT_METHODS.map((m) => (
             <button
@@ -302,7 +250,7 @@ export function QuickAddModal({
           onClick={handleSubmit}
           className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer hover:opacity-95 transition-opacity"
         >
-          <span>{type === 'income' ? 'Save Income' : 'Save Expense'}</span>
+          <span>Save Expense</span>
         </button>
       </div>
     </div>
