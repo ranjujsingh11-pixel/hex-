@@ -104,7 +104,7 @@ If you prefer to build the Android `.apk` on your own machine with **Android Stu
 
 ```bash
 npm run build
-npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 npx cap init "SpendSense AI" "com.spendsense.ai" --web-dir dist
 npx cap add android
 npx cap sync android

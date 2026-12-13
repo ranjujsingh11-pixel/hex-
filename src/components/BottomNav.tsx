@@ -23,7 +23,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="Main Navigation"
-      className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[366px] z-40 bg-surface-secondary border border-outline rounded-full px-gutter-sm py-gutter-xs grid grid-cols-5 items-center shadow-2xl glass-nav"
+      className="relative mx-auto w-[calc(100%-24px)] max-w-[366px] z-40 bg-surface-secondary border border-outline rounded-full px-gutter-sm py-gutter-xs grid grid-cols-5 items-center shadow-2xl glass-nav"
     >
       <SnowBank variant="nav" visible={showSnowbanks} />
       {NAV_ITEMS.map((item) => {

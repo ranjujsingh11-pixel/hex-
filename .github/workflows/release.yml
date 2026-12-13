@@ -68,7 +68,7 @@ jobs:
       - name: Build Android APK with Capacitor
         if: ${{ github.event_name == 'push' || inputs.build_apk }}
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
             npx cap init "SpendSense AI" "com.spendsense.ai" --web-dir dist
           fi

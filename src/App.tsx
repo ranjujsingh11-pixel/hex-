@@ -334,122 +334,132 @@ export default function App() {
   };
 
   return (
-    <div className="h-dvh overflow-hidden max-w-md mx-auto bg-surface glass-backdrop flex flex-col relative md:border-x md:border-outline-subtle/60">
+    <div className="h-full w-full overflow-hidden max-w-md mx-auto bg-surface glass-backdrop flex flex-col relative md:border-x md:border-outline-subtle/60">
       <WinterOverlay
         enabled={theme.design.showSnowfall}
         snowSpeed={theme.motion.snowSpeed}
       />
 
-      <div
-        ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pb-nav-clearance"
-      >
-        {statusNotice && (
-          <div
-            role="alert"
-            className="mx-page-margin mt-gutter-md px-gutter-lg py-gutter-sm rounded-xl bg-surface-elevated border border-outline text-body-sm text-on-surface flex items-center justify-between gap-gutter-sm z-30"
-          >
-            <span className="truncate">{statusNotice}</span>
-            <button
-              type="button"
-              onClick={() => setStatusNotice(null)}
-              className="text-neon-lime font-label text-label-sm shrink-0 cursor-pointer"
+      <div className="flex-1 min-h-0 relative flex flex-col">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain pb-6"
+        >
+          {statusNotice && (
+            <div
+              role="alert"
+              className="mx-page-margin mt-gutter-md px-gutter-lg py-gutter-sm rounded-xl bg-surface-elevated border border-outline text-body-sm text-on-surface flex items-center justify-between gap-gutter-sm z-30"
             >
-              Dismiss
-            </button>
+              <span className="truncate">{statusNotice}</span>
+              <button
+                type="button"
+                onClick={() => setStatusNotice(null)}
+                className="text-neon-lime font-label text-label-sm shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div key={`${activeTab}-${animReplayKey}`} className="flex flex-col flex-1">
+            {activeTab === 'summary' && (
+              <SummaryScreen
+                monthLabel="Dec 2026"
+                totalBalance={totalBalance}
+                income={monthlyIncome}
+                expenses={monthlyExpenses}
+                saved={monthlySaved}
+                savingsRate={savingsRate}
+                dailyAvgSpend={dailyAvgSpend}
+                monthlyBudget={profile.monthlyBudget}
+                aiSummary={aiSummary}
+                aiLoading={aiLoading}
+                onRefreshAiSummary={handleRefreshAiSummary}
+                recentTransactions={sortedRecentTransactions}
+                allDecTransactions={decTransactions}
+                onNavigate={setActiveTab}
+                themeColors={theme.colors}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+            )}
+
+            {activeTab === 'activity' && (
+              <ActivityScreen
+                transactions={transactions}
+                monthlyExpenses={monthlyExpenses}
+                onNavigate={setActiveTab}
+                onOpenQuickAdd={() => setQuickAddOpen(true)}
+                onDeleteTransaction={handleDeleteTransaction}
+                showSnowbanks={theme.design.showSnowbanks}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+            )}
+
+            {activeTab === 'budget' && (
+              <BudgetScreen
+                monthLabel="Dec 2026"
+                monthlyBudget={profile.monthlyBudget}
+                budgets={budgets.length > 0 ? budgets : DEFAULT_BUDGETS}
+                transactions={transactions}
+                onUpdateMonthlyBudget={handleUpdateMonthlyBudget}
+                onUpdateCategoryBudget={handleUpdateCategoryBudget}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+            )}
+
+            {activeTab === 'analytics' && (
+              <AnalyticsScreen
+                monthLabel="Dec 2026"
+                totalBalance={totalBalance}
+                income={monthlyIncome}
+                expenses={monthlyExpenses}
+                transactions={transactions}
+                onNavigate={setActiveTab}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+            )}
+
+            {activeTab === 'accounts' && (
+              <AccountsScreen
+                user={user}
+                authReady={authReady}
+                primaryUpi={profile.primaryUpi}
+                seededDemo={profile.seededDemo}
+                accounts={accounts}
+                totalBalance={totalBalance}
+                onSignIn={handleSignIn}
+                onSignOut={handleSignOut}
+                onSeedDemoData={handleSeedDemo}
+                onAddAccount={handleAddAccount}
+                onUpdateAccountBalance={handleUpdateAccountBalance}
+                onDeleteAccount={handleDeleteAccount}
+                onUpdatePrimaryUpi={handleUpdatePrimaryUpi}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+            )}
           </div>
-        )}
-
-        <div key={`${activeTab}-${animReplayKey}`} className="flex flex-col flex-1">
-          {activeTab === 'summary' && (
-            <SummaryScreen
-              monthLabel="Dec 2026"
-              totalBalance={totalBalance}
-              income={monthlyIncome}
-              expenses={monthlyExpenses}
-              saved={monthlySaved}
-              savingsRate={savingsRate}
-              dailyAvgSpend={dailyAvgSpend}
-              monthlyBudget={profile.monthlyBudget}
-              aiSummary={aiSummary}
-              aiLoading={aiLoading}
-              onRefreshAiSummary={handleRefreshAiSummary}
-              recentTransactions={sortedRecentTransactions}
-              allDecTransactions={decTransactions}
-              onNavigate={setActiveTab}
-              themeColors={theme.colors}
-              onOpenCustomizer={() => setCustomizerOpen(true)}
-            />
-          )}
-
-          {activeTab === 'activity' && (
-            <ActivityScreen
-              transactions={transactions}
-              monthlyExpenses={monthlyExpenses}
-              onNavigate={setActiveTab}
-              onOpenQuickAdd={() => setQuickAddOpen(true)}
-              onDeleteTransaction={handleDeleteTransaction}
-              showSnowbanks={theme.design.showSnowbanks}
-              onOpenCustomizer={() => setCustomizerOpen(true)}
-            />
-          )}
-
-          {activeTab === 'budget' && (
-            <BudgetScreen
-              monthLabel="Dec 2026"
-              monthlyBudget={profile.monthlyBudget}
-              budgets={budgets.length > 0 ? budgets : DEFAULT_BUDGETS}
-              transactions={transactions}
-              onUpdateMonthlyBudget={handleUpdateMonthlyBudget}
-              onUpdateCategoryBudget={handleUpdateCategoryBudget}
-              onOpenCustomizer={() => setCustomizerOpen(true)}
-            />
-          )}
-
-          {activeTab === 'analytics' && (
-            <AnalyticsScreen
-              monthLabel="Dec 2026"
-              totalBalance={totalBalance}
-              income={monthlyIncome}
-              expenses={monthlyExpenses}
-              transactions={transactions}
-              onNavigate={setActiveTab}
-              onOpenCustomizer={() => setCustomizerOpen(true)}
-            />
-          )}
-
-          {activeTab === 'accounts' && (
-            <AccountsScreen
-              user={user}
-              authReady={authReady}
-              primaryUpi={profile.primaryUpi}
-              seededDemo={profile.seededDemo}
-              accounts={accounts}
-              totalBalance={totalBalance}
-              onSignIn={handleSignIn}
-              onSignOut={handleSignOut}
-              onSeedDemoData={handleSeedDemo}
-              onAddAccount={handleAddAccount}
-              onUpdateAccountBalance={handleUpdateAccountBalance}
-              onDeleteAccount={handleDeleteAccount}
-              onUpdatePrimaryUpi={handleUpdatePrimaryUpi}
-              onOpenCustomizer={() => setCustomizerOpen(true)}
-            />
-          )}
         </div>
+
+        {activeTab === 'activity' && (
+          <button
+            type="button"
+            onClick={() => setQuickAddOpen(true)}
+            aria-label="Add Transaction"
+            className="absolute bottom-4 right-4 z-30 w-14 h-14 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          >
+            <SnowBank variant="fab" visible={theme.design.showSnowbanks} />
+            <span className="material-symbols-outlined text-headline-md">add</span>
+          </button>
+        )}
       </div>
 
-      {activeTab === 'activity' && (
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          aria-label="Add Transaction"
-          className="absolute bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-neon-lime text-on-neon-lime flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-        >
-          <SnowBank variant="fab" visible={theme.design.showSnowbanks} />
-          <span className="material-symbols-outlined text-headline-md">add</span>
-        </button>
-      )}
+      <footer className="shrink-0 relative z-40 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] bg-gradient-to-t from-surface via-surface/95 to-transparent">
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          showSnowbanks={theme.design.showSnowbanks}
+        />
+      </footer>
 
       <QuickAddModal
         open={quickAddOpen}
@@ -466,12 +476,6 @@ export default function App() {
         onResetTheme={handleResetTheme}
         onReplayAnimations={handleReplayAnimations}
         onClose={() => setCustomizerOpen(false)}
-      />
-
-      <BottomNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        showSnowbanks={theme.design.showSnowbanks}
       />
     </div>
   );
