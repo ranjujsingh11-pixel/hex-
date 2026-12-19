@@ -91,20 +91,53 @@ app.post('/api/ai/insight', async (req, res) => {
 });
 
 app.get('/api/app/update-check', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
     const rawRepo = typeof req.query.repo === 'string' ? req.query.repo.trim() : '';
     const repo = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(rawRepo)
       ? rawRepo
       : 'ranjujsingh11-pixel/hex-';
 
+    const ghHeaders = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'NEX-App-Updater',
+    };
+
+    type GhRelease = {
+      tag_name?: string;
+      name?: string;
+      body?: string;
+      published_at?: string;
+      html_url?: string;
+      draft?: boolean;
+      assets?: Array<{ name?: string; browser_download_url?: string }>;
+    };
+
+    let data: GhRelease | null = null;
     const ghRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'NEX-App-Updater',
-      },
+      headers: ghHeaders,
+      cache: 'no-store',
     });
 
-    if (ghRes.status === 404) {
+    if (ghRes.ok) {
+      data = (await ghRes.json()) as GhRelease;
+    } else if (ghRes.status === 404) {
+      const listRes = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+        headers: ghHeaders,
+        cache: 'no-store',
+      });
+      if (listRes.ok) {
+        const list = (await listRes.json()) as GhRelease[];
+        if (Array.isArray(list)) {
+          data = list.find((r) => !r.draft && Boolean(r.tag_name)) || null;
+        }
+      }
+    } else {
+      res.status(502).json({ error: `GitHub returned status ${ghRes.status}.` });
+      return;
+    }
+
+    if (!data) {
       res.json({
         found: false,
         repo,
@@ -117,20 +150,6 @@ app.get('/api/app/update-check', async (req, res) => {
       });
       return;
     }
-
-    if (!ghRes.ok) {
-      res.status(502).json({ error: `GitHub returned status ${ghRes.status}.` });
-      return;
-    }
-
-    const data = (await ghRes.json()) as {
-      tag_name?: string;
-      name?: string;
-      body?: string;
-      published_at?: string;
-      html_url?: string;
-      assets?: Array<{ name?: string; browser_download_url?: string }>;
-    };
 
     const assets = Array.isArray(data.assets) ? data.assets : [];
     const apkAsset = assets.find(

@@ -13,6 +13,11 @@ export default defineConfig(() => {
   } catch {
     // fallback to default version
   }
+  const envVersion = (process.env.APP_VERSION || process.env.VITE_APP_VERSION || '').trim();
+  if (envVersion) {
+    appVersion = envVersion;
+  }
+  appVersion = appVersion.replace(/^v/i, '');
 
   return {
     define: {

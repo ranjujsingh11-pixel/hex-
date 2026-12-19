@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
+        description: 'Release tag ("auto" to auto-bump patch, or e.g. v1.2.0)'
+        required: false
+        default: 'auto'
         type: string
       build_apk:
         description: 'Build and attach Android APK via Capacitor'
@@ -40,6 +40,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -56,6 +58,88 @@ jobs:
 
       - name: Typecheck
         run: npm run lint
+
+      - name: Resolve release version & auto-bump tag
+        id: release_meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          git fetch --tags --force || true
+          node -e '
+            const fs = require("fs");
+            const { execSync } = require("child_process");
+
+            const parseSemver = (v) => {
+              const clean = String(v || "").trim().replace(/^v/i, "").split("-")[0];
+              const parts = clean.split(".").map((n) => parseInt(n, 10) || 0);
+              return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+            };
+            const cmpSemver = (a, b) => {
+              for (let i = 0; i < 3; i++) {
+                if (a[i] !== b[i]) return a[i] - b[i];
+              }
+              return 0;
+            };
+
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const pkgVer = String(pkg.version || "1.0.0").replace(/^v/i, "");
+            const eventName = process.env.GITHUB_EVENT_NAME || "";
+            const refType = process.env.GITHUB_REF_TYPE || "";
+            const refName = process.env.GITHUB_REF_NAME || "";
+            const inputTag = (process.env.INPUT_TAG || "").trim();
+            const inputPrerelease = process.env.INPUT_PRERELEASE === "true" ? "true" : "false";
+
+            let version = pkgVer;
+            let prerelease = "false";
+
+            if (eventName === "workflow_dispatch" && inputTag && inputTag.toLowerCase() !== "auto") {
+              version = inputTag.replace(/^v/i, "");
+              prerelease = inputPrerelease;
+            } else if (refType === "tag" && /^v?\d+\.\d+\.\d+/.test(refName)) {
+              version = refName.replace(/^v/i, "");
+            } else {
+              let existingTags = [];
+              try {
+                existingTags = execSync("git tag --list \"v*\"", { encoding: "utf8" })
+                  .split(/\r?\n/)
+                  .map((t) => t.trim())
+                  .filter((t) => /^v\d+\.\d+\.\d+/.test(t));
+              } catch {}
+
+              let highest = null;
+              for (const t of existingTags) {
+                const parsed = parseSemver(t);
+                if (!highest || cmpSemver(parsed, highest) > 0) highest = parsed;
+              }
+
+              const pkgParsed = parseSemver(pkgVer);
+              if (highest && cmpSemver(pkgParsed, highest) <= 0) {
+                version = `${highest[0]}.${highest[1]}.${highest[2] + 1}`;
+              } else {
+                version = `${pkgParsed[0]}.${pkgParsed[1]}.${pkgParsed[2]}`;
+              }
+              if (eventName === "workflow_dispatch") prerelease = inputPrerelease;
+            }
+
+            const [maj, min, pat] = parseSemver(version);
+            const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10) || 1;
+            const versionCode = Math.max(runNum, maj * 10000 + min * 100 + pat + 1);
+            const tag = `v${version}`;
+
+            pkg.version = version;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+
+            fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `tag=${tag}\nversion=${version}\nversion_code=${versionCode}\nprerelease=${prerelease}\n`
+            );
+            fs.appendFileSync(
+              process.env.GITHUB_ENV,
+              `APP_VERSION=${version}\nVITE_APP_VERSION=${version}\n`
+            );
+            console.log(`Resolved release version: ${tag} (versionCode=${versionCode})`);
+          '
 
       - name: Build production web bundle
         run: npm run build
@@ -74,6 +158,9 @@ jobs:
 
       - name: Build Android APK with Capacitor
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
+        env:
+          RELEASE_VERSION: ${{ steps.release_meta.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.release_meta.outputs.version_code }}
         run: |
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
@@ -88,8 +175,18 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/build.gradle";
+            if (fs.existsSync(p)) {
+              let g = fs.readFileSync(p, "utf8");
+              g = g.replace(/versionCode\s+\d+/, `versionCode ${process.env.RELEASE_VERSION_CODE}`);
+              g = g.replace(/versionName\s+"[^"]*"/, `versionName "${process.env.RELEASE_VERSION}"`);
+              fs.writeFileSync(p, g);
+            }
+          '
           if [ -d assets ]; then
-            npx capacitor-assets generate --android --iconBackgroundColor '#FFFFFF' --splashBackgroundColor '#08080D'
+            npx capacitor-assets generate --android --iconBackgroundColor '#FFFFFF' --splashBackgroundColor '#0D080B'
           fi
           npx cap sync android
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -99,21 +196,6 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../nex-android-debug.apk
-
-      - name: Determine release tag
-        id: release_meta
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            PKG_VER=$(node -p "require('./package.json').version")
-            echo "tag=v${PKG_VER}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

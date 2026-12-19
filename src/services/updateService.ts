@@ -76,11 +76,40 @@ interface RawReleasePayload {
 }
 
 async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
+  type GhRelease = {
+    tag_name?: string;
+    name?: string;
+    body?: string;
+    published_at?: string;
+    html_url?: string;
+    draft?: boolean;
+    assets?: Array<{ name?: string; browser_download_url?: string }>;
+  };
+
+  let data: GhRelease | null = null;
   const ghRes = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
     headers: { Accept: 'application/vnd.github+json' },
+    cache: 'no-store',
   });
 
-  if (ghRes.status === 404) {
+  if (ghRes.ok) {
+    data = (await ghRes.json()) as GhRelease;
+  } else if (ghRes.status === 404) {
+    const listRes = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+      headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store',
+    });
+    if (listRes.ok) {
+      const list = (await listRes.json()) as GhRelease[];
+      if (Array.isArray(list)) {
+        data = list.find((r) => !r.draft && Boolean(r.tag_name)) || null;
+      }
+    }
+  } else {
+    throw new Error(`Unable to reach GitHub releases (${ghRes.status}).`);
+  }
+
+  if (!data) {
     return {
       found: false,
       repo,
@@ -92,19 +121,6 @@ async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
       releasePageUrl: `https://github.com/${repo}/releases`,
     };
   }
-
-  if (!ghRes.ok) {
-    throw new Error(`Unable to reach GitHub releases (${ghRes.status}).`);
-  }
-
-  const data = (await ghRes.json()) as {
-    tag_name?: string;
-    name?: string;
-    body?: string;
-    published_at?: string;
-    html_url?: string;
-    assets?: Array<{ name?: string; browser_download_url?: string }>;
-  };
 
   const assets = Array.isArray(data.assets) ? data.assets : [];
   const apkAsset = assets.find(
@@ -129,7 +145,10 @@ export async function checkForAppUpdate(repoOverride?: string): Promise<AppUpdat
 
   let payload: RawReleasePayload | null = null;
   try {
-    const res = await fetch(`/api/app/update-check?repo=${encodeURIComponent(repo)}`);
+    const res = await fetch(
+      `/api/app/update-check?repo=${encodeURIComponent(repo)}&_t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {
       payload = (await res.json()) as RawReleasePayload;
