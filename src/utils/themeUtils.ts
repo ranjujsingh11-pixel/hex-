@@ -6,9 +6,21 @@ import type {
   ThemePreset,
 } from '../types/theme';
 
-const STORAGE_KEY = 'spendsense_theme_v1';
+const STORAGE_KEY = 'nex_theme_v2';
 
 export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: 'rose-dusk',
+    name: 'Rose Dusk',
+    colors: {
+      surface: '#0D080B',
+      surfaceCard: '#1B1117',
+      accent: '#FDA4AF',
+      secondary: '#FCE7F3',
+      coral: '#C08497',
+      text: '#FFF1F2',
+    },
+  },
   {
     id: 'winter-lavender',
     name: 'Winter Lavender',
@@ -46,18 +58,6 @@ export const THEME_PRESETS: ThemePreset[] = [
     },
   },
   {
-    id: 'rose-dusk',
-    name: 'Rose Dusk',
-    colors: {
-      surface: '#0D080B',
-      surfaceCard: '#1B1117',
-      accent: '#FDA4AF',
-      secondary: '#FCE7F3',
-      coral: '#C08497',
-      text: '#FFF1F2',
-    },
-  },
-  {
     id: 'emerald-mint',
     name: 'Emerald Mint',
     colors: {
@@ -84,7 +84,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 ];
 
 export const DEFAULT_THEME: ThemeConfig = {
-  presetId: 'winter-lavender',
+  presetId: 'rose-dusk',
   colors: { ...THEME_PRESETS[0].colors },
   design: {
     radiusScale: 'rounded',

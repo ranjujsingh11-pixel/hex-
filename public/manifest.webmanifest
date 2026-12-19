@@ -4,8 +4,8 @@
   "description": "Personal finance and cashflow tracker with category budgets, analytics, and AI monthly summaries.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#08080D",
-  "theme_color": "#08080D",
+  "background_color": "#0D080B",
+  "theme_color": "#0D080B",
   "icons": [
     {
       "src": "/icon-192.png",
