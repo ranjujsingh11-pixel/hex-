@@ -383,7 +383,7 @@ export function ActivityScreen({
                             {tx.title}
                           </span>
                           <span className="font-body text-body-sm text-on-surface-secondary">
-                            {tx.method} · {formatClockOnly(tx.occurredAt)}
+                            {tx.category} · {formatClockOnly(tx.occurredAt)}
                           </span>
                         </div>
                       </div>
@@ -445,7 +445,7 @@ export function ActivityScreen({
                     {selectedTx.title}
                   </h2>
                   <p className="font-body text-body-sm text-on-surface-secondary">
-                    {selectedTx.category} · {selectedTx.method} · {selectedTx.occurredAt}
+                    {selectedTx.category} · {selectedTx.occurredAt}
                   </p>
                 </div>
               </div>

@@ -38,8 +38,6 @@ const SHORT_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   'Other Expenses': 'Extras',
 };
 
-const PAYMENT_METHODS = ['UPI', 'Card', 'Bank', 'Cash'] as const;
-
 const MAX_INT_DIGITS = 8;
 
 function getCurrentTimeString(): string {
@@ -101,7 +99,6 @@ export function QuickAddModal({
   const [amountTick, setAmountTick] = useState(0);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('Transport');
-  const [method, setMethod] = useState<string>('UPI');
   const [accountId, setAccountId] = useState<string>(accounts[0]?.id || '');
   const [entryDate, setEntryDate] = useState<string>(todayStr);
   const [entryTime, setEntryTime] = useState<string>(() => getCurrentTimeString());
@@ -199,7 +196,6 @@ export function QuickAddModal({
     setAmountRaw('0');
     setTitle('');
     setCategory('Transport');
-    setMethod('UPI');
     setEntryDate(todayStr);
     setEntryTime(getCurrentTimeString());
     setActivePanel('none');
@@ -227,7 +223,7 @@ export function QuickAddModal({
       amount: numericAmount,
       type: 'expense',
       category,
-      method,
+      method: 'Expense',
       icon: CATEGORY_ICONS[category] || 'receipt_long',
       occurredAt: `${clampedDate} ${validTime}`,
       dayOfMonth: dayNum,
@@ -251,7 +247,6 @@ export function QuickAddModal({
     accountId,
     accounts,
     ownerId,
-    method,
     onAddTransaction,
     onClose,
   ]);
@@ -326,8 +321,7 @@ export function QuickAddModal({
 
   if (!open) return null;
 
-  const hasNonDefaultMeta =
-    method !== 'UPI' || (accounts.length > 0 && accountId !== accounts[0]?.id);
+  const hasNonDefaultMeta = accounts.length > 0 && accountId !== accounts[0]?.id;
   const dateLabel = formatDateButtonLabel(entryDate, todayStr, yesterdayStr);
   const cleanNoteLabel = sanitizeString(title, 20);
   const hasDirtyInput = amountRaw !== '0' || title.trim().length > 0 || entryDate !== todayStr;
@@ -407,28 +401,6 @@ export function QuickAddModal({
                   onClick={(e) => e.stopPropagation()}
                   className="absolute right-0 top-13 w-64 rounded-2xl bg-surface-card border border-outline p-3.5 shadow-2xl z-30 flex flex-col gap-3"
                 >
-                  <div className="flex flex-col gap-1.5">
-                    <span className="font-label text-label-sm text-on-surface-secondary">
-                      Payment Method
-                    </span>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {PAYMENT_METHODS.map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setMethod(m)}
-                          className={`py-2 rounded-xl font-label text-label-sm cursor-pointer transition-colors ${
-                            method === m
-                              ? 'bg-neon-lime-container text-on-neon-lime-container border border-neon-lime/40'
-                              : 'bg-surface-secondary text-on-surface-secondary hover:text-on-surface'
-                          }`}
-                        >
-                          {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {accounts.length > 0 && (
                     <div className="flex flex-col gap-1.5">
                       <span className="font-label text-label-sm text-on-surface-secondary">
@@ -520,8 +492,6 @@ export function QuickAddModal({
 
           <p className="mt-3 font-body text-body-sm text-on-surface-secondary/80 flex items-center gap-1.5">
             <span>{category}</span>
-            <span aria-hidden="true">·</span>
-            <span>{method}</span>
             <span aria-hidden="true">·</span>
             <span>{formatShortTimeLabel(entryTime)}</span>
           </p>

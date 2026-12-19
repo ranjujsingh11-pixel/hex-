@@ -7,7 +7,6 @@ import { createSafeId, formatINR } from '../../utils/formatters';
 interface AccountsScreenProps {
   user: User | null;
   authReady: boolean;
-  primaryUpi: string;
   accounts: AccountItem[];
   totalBalance: number;
   onSignIn: () => void;
@@ -15,7 +14,6 @@ interface AccountsScreenProps {
   onAddAccount: (account: AccountItem) => void;
   onUpdateAccountBalance: (accountId: string, newBalance: number) => void;
   onDeleteAccount: (accountId: string) => void;
-  onUpdatePrimaryUpi: (upi: string) => void;
   onOpenCustomizer: () => void;
   updateInfo: AppUpdateInfo | null;
   onOpenUpdates: () => void;
@@ -24,7 +22,6 @@ interface AccountsScreenProps {
 export function AccountsScreen({
   user,
   authReady,
-  primaryUpi,
   accounts,
   totalBalance,
   onSignIn,
@@ -32,7 +29,6 @@ export function AccountsScreen({
   onAddAccount,
   onUpdateAccountBalance,
   onDeleteAccount,
-  onUpdatePrimaryUpi,
   onOpenCustomizer,
   updateInfo,
   onOpenUpdates,
@@ -46,9 +42,6 @@ export function AccountsScreen({
 
   const [editingAccount, setEditingAccount] = useState<AccountItem | null>(null);
   const [editBalInput, setEditBalInput] = useState('');
-
-  const [editingUpi, setEditingUpi] = useState(false);
-  const [upiInput, setUpiInput] = useState(primaryUpi);
 
   const bankAccounts = accounts.filter((a) => a.kind === 'bank');
   const cardsAndWallets = accounts.filter((a) => a.kind !== 'bank');
@@ -148,16 +141,6 @@ export function AccountsScreen({
             <p className="font-display text-display-lg-mobile text-on-surface tabular-nums">
               {formatINR(totalBalance, true)}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setUpiInput(primaryUpi);
-                setEditingUpi(true);
-              }}
-              className="text-left font-mono text-mono-sm text-on-surface-secondary hover:text-neon-lime transition-colors cursor-pointer"
-            >
-              Primary UPI: {primaryUpi}
-            </button>
           </article>
         </section>
 
@@ -537,50 +520,6 @@ export function AccountsScreen({
         </div>
       )}
 
-      {/* Edit Primary UPI Modal */}
-      {editingUpi && (
-        <div
-          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-md flex items-end justify-center p-gutter-lg"
-          onClick={() => setEditingUpi(false)}
-        >
-          <div
-            className="w-full max-w-md bg-surface-card border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md glass-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-md text-on-surface">Primary UPI ID</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setEditingUpi(false)}
-                className="w-8 h-8 rounded-full bg-surface-elevated text-on-surface-secondary flex items-center justify-center cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-title-md">close</span>
-              </button>
-            </div>
-            <input
-              type="text"
-              maxLength={80}
-              value={upiInput}
-              onChange={(e) => setUpiInput(e.target.value)}
-              placeholder="name@okaxis"
-              className="w-full bg-surface-secondary border border-outline-subtle rounded-md px-gutter-lg py-gutter-md font-body text-body-md text-on-surface placeholder:text-on-surface-secondary"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (upiInput.trim()) {
-                  onUpdatePrimaryUpi(upiInput.trim());
-                  setEditingUpi(false);
-                }
-              }}
-              className="w-full py-gutter-md rounded-full bg-neon-lime text-on-neon-lime font-label text-label-lg cursor-pointer"
-            >
-              Save UPI ID
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
 }

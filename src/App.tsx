@@ -31,7 +31,12 @@ import {
   updateBudgetLimitInFirestore,
   updateUserProfileSettings,
 } from './services/financeService';
-import { checkForAppUpdate, type AppUpdateInfo } from './services/updateService';
+import {
+  checkForAppUpdate,
+  isUpdateSnoozed,
+  snoozeUpdateTag,
+  type AppUpdateInfo,
+} from './services/updateService';
 import type {
   AccountItem,
   BudgetItem,
@@ -108,6 +113,7 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const autoPromptedTagRef = useRef<string | null>(null);
 
   const handleCheckUpdate = useCallback(async (repo?: string) => {
     setUpdateChecking(true);
@@ -129,6 +135,26 @@ export default function App() {
         // Silent background check
       });
   }, []);
+
+  // Auto-notify once after splash finishes when a newer release is found and not snoozed
+  useEffect(() => {
+    if (showSplash || !updateInfo?.hasUpdate || !updateInfo.latestTag) return;
+    if (autoPromptedTagRef.current === updateInfo.latestTag) return;
+    if (isUpdateSnoozed(updateInfo.latestTag)) return;
+
+    autoPromptedTagRef.current = updateInfo.latestTag;
+    const timer = window.setTimeout(() => {
+      setUpdateModalOpen(true);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, updateInfo]);
+
+  const handleSnoozeUpdate = useCallback(() => {
+    if (updateInfo?.latestTag) {
+      snoozeUpdateTag(updateInfo.latestTag);
+    }
+    setUpdateModalOpen(false);
+  }, [updateInfo]);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -364,14 +390,6 @@ export default function App() {
     setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
   };
 
-  const handleUpdatePrimaryUpi = async (upi: string) => {
-    if (user) {
-      await updateUserProfileSettings(user.uid, { primaryUpi: upi });
-      return;
-    }
-    setProfile((prev) => ({ ...prev, primaryUpi: upi }));
-  };
-
   const handleSignIn = async () => {
     setStatusNotice(null);
     try {
@@ -479,7 +497,6 @@ export default function App() {
               <AccountsScreen
                 user={user}
                 authReady={authReady}
-                primaryUpi={profile.primaryUpi}
                 accounts={accounts}
                 totalBalance={totalBalance}
                 onSignIn={handleSignIn}
@@ -487,7 +504,6 @@ export default function App() {
                 onAddAccount={handleAddAccount}
                 onUpdateAccountBalance={handleUpdateAccountBalance}
                 onDeleteAccount={handleDeleteAccount}
-                onUpdatePrimaryUpi={handleUpdatePrimaryUpi}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
                 updateInfo={updateInfo}
                 onOpenUpdates={() => {
@@ -546,6 +562,7 @@ export default function App() {
         checking={updateChecking}
         error={updateError}
         onCheckUpdate={(repo) => void handleCheckUpdate(repo)}
+        onSnooze={handleSnoozeUpdate}
         onClose={() => setUpdateModalOpen(false)}
       />
 

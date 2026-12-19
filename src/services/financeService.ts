@@ -147,7 +147,7 @@ export function subscribeUserCollections(
           amount: Number(data.amount) || 0,
           type: (data.type as 'income' | 'expense') || 'expense',
           category: (data.category as TransactionItem['category']) || 'Other Expenses',
-          method: String(data.method || 'UPI'),
+          method: String(data.method || 'Expense'),
           icon: String(data.icon || 'receipt_long'),
           occurredAt: String(data.occurredAt || '2026-12-10 12:00'),
           dayOfMonth: Number(data.dayOfMonth) || 10,

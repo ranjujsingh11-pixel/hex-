@@ -9,12 +9,49 @@ export interface AppUpdateInfo {
   releaseNotes: string;
   publishedAt: string | null;
   apkUrl: string | null;
+  apkName: string | null;
+  apkSizeBytes: number | null;
   releasePageUrl: string;
   checkedAt: string;
 }
 
 const REPO_STORAGE_KEY = 'nex_update_repo_v1';
+const SNOOZE_TAG_KEY = 'nex_update_snoozed_tag_v1';
 export const DEFAULT_UPDATE_REPO = 'ranjujsingh11-pixel/hex-';
+
+export function formatApkSize(bytes: number | null | undefined): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function isUpdateSnoozed(tag: string | null | undefined): boolean {
+  if (!tag) return false;
+  try {
+    return localStorage.getItem(SNOOZE_TAG_KEY) === tag.trim();
+  } catch {
+    return false;
+  }
+}
+
+export function snoozeUpdateTag(tag: string | null | undefined): void {
+  if (!tag) return;
+  try {
+    localStorage.setItem(SNOOZE_TAG_KEY, tag.trim());
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function clearSnoozedUpdate(): void {
+  try {
+    localStorage.removeItem(SNOOZE_TAG_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export function getAppVersion(): string {
   return typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.0';
@@ -72,6 +109,8 @@ interface RawReleasePayload {
   releaseNotes: string;
   publishedAt: string | null;
   apkUrl: string | null;
+  apkName?: string | null;
+  apkSizeBytes?: number | null;
   releasePageUrl: string;
 }
 
@@ -83,7 +122,7 @@ async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
     published_at?: string;
     html_url?: string;
     draft?: boolean;
-    assets?: Array<{ name?: string; browser_download_url?: string }>;
+    assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
   };
 
   let data: GhRelease | null = null;
@@ -118,6 +157,8 @@ async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
       releaseNotes: '',
       publishedAt: null,
       apkUrl: null,
+      apkName: null,
+      apkSizeBytes: null,
       releasePageUrl: `https://github.com/${repo}/releases`,
     };
   }
@@ -132,9 +173,11 @@ async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
     repo,
     latestTag: data.tag_name || null,
     releaseName: data.name || data.tag_name || null,
-    releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 800) : '',
+    releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 1200) : '',
     publishedAt: data.published_at || null,
     apkUrl: apkAsset?.browser_download_url || null,
+    apkName: apkAsset?.name || null,
+    apkSizeBytes: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
     releasePageUrl: data.html_url || `https://github.com/${repo}/releases`,
   };
 }
@@ -179,6 +222,8 @@ export async function checkForAppUpdate(repoOverride?: string): Promise<AppUpdat
     releaseNotes: payload.releaseNotes,
     publishedAt: payload.publishedAt,
     apkUrl: payload.apkUrl,
+    apkName: payload.apkName || null,
+    apkSizeBytes: typeof payload.apkSizeBytes === 'number' ? payload.apkSizeBytes : null,
     releasePageUrl: payload.releasePageUrl,
     checkedAt: new Date().toISOString(),
   };

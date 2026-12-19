@@ -110,7 +110,7 @@ app.get('/api/app/update-check', async (req, res) => {
       published_at?: string;
       html_url?: string;
       draft?: boolean;
-      assets?: Array<{ name?: string; browser_download_url?: string }>;
+      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
     };
 
     let data: GhRelease | null = null;
@@ -146,6 +146,8 @@ app.get('/api/app/update-check', async (req, res) => {
         releaseNotes: '',
         publishedAt: null,
         apkUrl: null,
+        apkName: null,
+        apkSizeBytes: null,
         releasePageUrl: `https://github.com/${repo}/releases`,
       });
       return;
@@ -161,9 +163,11 @@ app.get('/api/app/update-check', async (req, res) => {
       repo,
       latestTag: data.tag_name || null,
       releaseName: data.name || data.tag_name || null,
-      releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 800) : '',
+      releaseNotes: typeof data.body === 'string' ? data.body.slice(0, 1200) : '',
       publishedAt: data.published_at || null,
       apkUrl: apkAsset?.browser_download_url || null,
+      apkName: apkAsset?.name || null,
+      apkSizeBytes: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
       releasePageUrl: data.html_url || `https://github.com/${repo}/releases`,
     });
   } catch (err) {
