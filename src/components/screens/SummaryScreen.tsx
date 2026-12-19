@@ -141,14 +141,14 @@ export function SummaryScreen({
           <button
             type="button"
             onClick={onReplaySplash}
-            aria-label="Replay NEX startup animation"
+            aria-label="Replay Expense Tracker startup animation"
             className="shrink-0 rounded-md p-0.5 hover:scale-105 active:scale-95 transition-transform cursor-pointer"
           >
             <NexLogo size={38} />
           </button>
           <div className="flex flex-col">
             <span className="font-label text-label-sm text-neon-lime uppercase tracking-wider">
-              NEX
+              Expense Tracker
             </span>
             <h1 className="font-headline text-headline-lg text-on-surface">Summary</h1>
           </div>

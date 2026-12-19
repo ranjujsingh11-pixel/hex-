@@ -10,7 +10,7 @@ import type {
 
 export const DEFAULT_PROFILE: UserProfileData = {
   uid: 'local_preview',
-  displayName: 'NEX User',
+  displayName: 'Expense Tracker User',
   email: '',
   primaryUpi: 'user@okaxis',
   monthlyBudget: 0,

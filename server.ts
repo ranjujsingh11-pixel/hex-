@@ -72,7 +72,7 @@ app.post('/api/ai/insight', async (req, res) => {
       contents: prompt,
       config: {
         systemInstruction:
-          'You are the concise AI Monthly Summary card inside NEX, an Indian Rupee (₹) personal finance app. Write exactly ONE crisp, encouraging, data-grounded sentence (max 24 words) summarizing the user’s cashflow, savings rate, or top spending category in plain English. Do not use markdown, bullet points, or emojis.',
+          'You are the concise monthly summary assistant inside Expense Tracker, an Indian Rupee (₹) personal finance app. Write exactly ONE crisp, encouraging, data-grounded sentence (max 24 words) summarizing the user’s cashflow, savings rate, or top spending category in plain English. Do not use markdown, bullet points, or emojis.',
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     });
@@ -100,7 +100,7 @@ app.get('/api/app/update-check', async (req, res) => {
 
     const ghHeaders = {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'NEX-App-Updater',
+      'User-Agent': 'Expense-Tracker-Updater',
     };
 
     type GhRelease = {
@@ -193,7 +193,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NEX server listening on port ${PORT}`);
+    console.log(`Expense Tracker server listening on port ${PORT}`);
   });
 }
 

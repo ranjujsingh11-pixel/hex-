@@ -56,7 +56,7 @@ export function AppUpdateModal({
   const hasUpdate = Boolean(updateInfo?.hasUpdate);
   const latestTag = updateInfo?.latestTag || null;
   const apkUrl = updateInfo?.apkUrl || null;
-  const apkName = updateInfo?.apkName || 'NEX.apk';
+  const apkName = updateInfo?.apkName || 'Expense-Tracker.apk';
   const apkSizeLabel = formatApkSize(updateInfo?.apkSizeBytes);
   const releasePageUrl =
     updateInfo?.releasePageUrl || `https://github.com/${getSavedUpdateRepo()}/releases`;
@@ -139,7 +139,7 @@ export function AppUpdateModal({
                   )}
                 </div>
                 <h2 className="font-headline text-[21px] leading-tight font-bold text-on-surface truncate">
-                  {hasUpdate && latestTag ? `NEX ${latestTag}` : `NEX v${currentVersion}`}
+                  {hasUpdate && latestTag ? `Expense Tracker ${latestTag}` : `Expense Tracker v${currentVersion}`}
                 </h2>
               </div>
             </div>
@@ -192,7 +192,7 @@ export function AppUpdateModal({
           </div>
 
           <p className="font-body text-[12px] text-on-surface-secondary/90 pt-1 border-t border-outline-subtle/70">
-            Updates install directly over your existing NEX app without uninstalling or clearing your saved entries.
+            Updates install directly over your existing Expense Tracker app without uninstalling or clearing your saved entries.
           </p>
         </div>
 
@@ -229,7 +229,7 @@ export function AppUpdateModal({
               {updateInfo?.releaseNotes?.trim()
                 ? updateInfo.releaseNotes.trim()
                 : hasUpdate
-                ? `Bug fixes, performance improvements, and the latest NEX build (${latestTag}).`
+                ? `Bug fixes, performance improvements, and the latest Expense Tracker build (${latestTag}).`
                 : 'You have the latest installed build. Tap Check Updates below to look for a newer release.'}
             </p>
           </div>

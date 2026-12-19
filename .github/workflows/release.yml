@@ -183,7 +183,7 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=NEX App,O=NEX,C=IN"
+              -dname "CN=Expense Tracker,O=Expense Tracker,C=IN"
             echo "Generated persistent signing keystore (cached across future builds)."
           else
             echo "Reusing cached persistent signing keystore for in-place APK updates."
@@ -194,7 +194,7 @@ jobs:
             cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.nex.app",
-            "appName": "NEX",
+            "appName": "Expense Tracker",
             "webDir": "dist"
           }
           EOF
@@ -222,20 +222,20 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../NEX.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../Expense-Tracker.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: NEX ${{ steps.release_meta.outputs.tag }}
+          name: Expense Tracker ${{ steps.release_meta.outputs.tag }}
           make_latest: true
           prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           fail_on_unmatched_files: false
           files: |
             nex-web-dist.zip
-            NEX.apk
+            Expense-Tracker.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

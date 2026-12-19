@@ -48,7 +48,7 @@ export function SplashScreen({ motionDisabled = false, onFinish }: SplashScreenP
   return (
     <div
       role="status"
-      aria-label="Starting NEX"
+      aria-label="Starting Expense Tracker"
       onClick={handleDismiss}
       className={`fixed inset-0 z-50 bg-surface glass-backdrop flex flex-col items-center justify-center px-page-margin select-none cursor-pointer transition-all duration-300 ease-out ${
         exiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
@@ -61,15 +61,15 @@ export function SplashScreen({ motionDisabled = false, onFinish }: SplashScreenP
           className="splash-aura absolute w-52 h-52 rounded-full pointer-events-none"
         />
 
-        {/* Animated NEX Owl Mark */}
+        {/* Animated Logo Mark */}
         <div className="relative z-10 flex items-center justify-center drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)]">
           <NexLogo size={140} animated />
         </div>
 
         {/* Wordmark & Tagline */}
         <div className="relative z-10 flex flex-col items-center gap-gutter-xs text-center">
-          <h1 className="splash-wordmark font-display text-display-lg font-bold tracking-tight text-on-surface">
-            NEX
+          <h1 className="splash-wordmark font-display text-[30px] leading-tight font-bold tracking-tight text-on-surface">
+            Expense Tracker
           </h1>
           <p className="splash-tagline font-body text-body-md text-on-surface-secondary">
             Personal Finance &amp; Cashflow

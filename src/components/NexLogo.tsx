@@ -20,7 +20,7 @@ export function NexLogo({
     >
       <img
         src="/icon-512.png"
-        alt="NEX logo"
+        alt="Expense Tracker logo"
         referrerPolicy="no-referrer"
         onError={(e) => {
           const img = e.currentTarget;

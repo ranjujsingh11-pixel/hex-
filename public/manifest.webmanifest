@@ -1,7 +1,7 @@
 {
-  "name": "NEX — Personal Finance & Cashflow",
-  "short_name": "NEX",
-  "description": "Personal finance and cashflow tracker with category budgets, analytics, and AI monthly summaries.",
+  "name": "Expense Tracker",
+  "short_name": "Expense Tracker",
+  "description": "Simple personal finance, daily expense logging, category budgets, and cashflow analytics.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0D080B",
