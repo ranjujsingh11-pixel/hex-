@@ -5,10 +5,12 @@ import { formatINR } from '../../utils/formatters';
 
 interface BudgetScreenProps {
   monthLabel: string;
+  selectedMonthKey: string;
   ownerId: string;
   monthlyBudget: number;
   budgets: BudgetItem[];
   transactions: TransactionItem[];
+  onOpenMonthPicker: () => void;
   onUpdateMonthlyBudget: (newLimit: number) => void;
   onUpdateCategoryBudget: (budget: BudgetItem, newLimit: number) => void;
   onDeleteCategoryBudget: (budgetId: string) => void;
@@ -43,10 +45,12 @@ const ACCENT_STYLES: Record<
 
 export function BudgetScreen({
   monthLabel,
+  selectedMonthKey,
   ownerId,
   monthlyBudget,
   budgets,
   transactions,
+  onOpenMonthPicker,
   onUpdateMonthlyBudget,
   onUpdateCategoryBudget,
   onDeleteCategoryBudget,
@@ -62,7 +66,7 @@ export function BudgetScreen({
   const [newCatLimit, setNewCatLimit] = useState('');
 
   const decExpenses = transactions.filter(
-    (t) => t.type === 'expense' && t.monthKey === '2026-12'
+    (t) => t.type === 'expense' && t.monthKey === selectedMonthKey
   );
   const totalSpent = decExpenses.reduce((sum, t) => sum + t.amount, 0);
   const spentPct =
@@ -139,9 +143,15 @@ export function BudgetScreen({
           <h1 className="font-headline text-headline-lg text-on-surface">Budget</h1>
         </div>
         <div className="flex items-center gap-gutter-sm">
-          <span className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-soft-lavender shrink-0 glass-card">
-            {monthLabel}
-          </span>
+          <button
+            type="button"
+            onClick={onOpenMonthPicker}
+            aria-label="Select month"
+            className="inline-flex items-center gap-1 px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-soft-lavender hover:opacity-90 shrink-0 glass-card cursor-pointer transition-opacity"
+          >
+            <span>{monthLabel}</span>
+            <span className="material-symbols-outlined text-[15px]">keyboard_arrow_down</span>
+          </button>
           <button
             type="button"
             onClick={onOpenCustomizer}

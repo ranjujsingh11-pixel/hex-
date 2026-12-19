@@ -27,6 +27,50 @@ export function formatMonthLabel(monthKey: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
+export function formatMonthLong(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  const date = new Date(year || 2026, (month || 12) - 1, 1);
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+export function formatMonthShort(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  const date = new Date(year || 2026, (month || 12) - 1, 1);
+  return date.toLocaleDateString('en-US', { month: 'short' });
+}
+
+export function getCurrentMonthKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  const date = new Date(year || 2026, (month || 12) - 1 + deltaMonths, 1);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function buildAvailableMonthKeys(
+  txMonthKeys: string[],
+  currentMonthKey: string,
+  minPastCount = 12
+): string[] {
+  const set = new Set<string>();
+  for (let i = 0; i < minPastCount; i++) {
+    set.add(shiftMonthKey(currentMonthKey, -i));
+  }
+  for (const mk of txMonthKeys) {
+    if (/^\d{4}-\d{2}$/.test(mk)) {
+      set.add(mk);
+    }
+  }
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
 export function getTodayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();

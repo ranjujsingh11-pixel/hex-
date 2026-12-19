@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react';
 import { HISTORICAL_MONTHS } from '../../data/defaultData';
 import type { TabId, TransactionItem } from '../../types/finance';
-import { formatINR, formatShortDayMonth } from '../../utils/formatters';
+import {
+  formatINR,
+  formatMonthLong,
+  formatMonthShort,
+  formatShortDayMonth,
+  shiftMonthKey,
+} from '../../utils/formatters';
 
 interface AnalyticsScreenProps {
   monthLabel: string;
+  selectedMonthKey: string;
   totalBalance: number;
   income: number;
   expenses: number;
   transactions: TransactionItem[];
+  onOpenMonthPicker: () => void;
   onNavigate: (tab: TabId) => void;
   onOpenCustomizer: () => void;
 }
@@ -30,30 +38,49 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
 
 export function AnalyticsScreen({
   monthLabel,
+  selectedMonthKey,
   totalBalance,
   income,
   expenses,
   transactions,
+  onOpenMonthPicker,
   onNavigate,
   onOpenCustomizer,
 }: AnalyticsScreenProps) {
   const [filter, setFilter] = useState<CashflowFilter>('all');
 
+  const prevMonthKey = useMemo(() => shiftMonthKey(selectedMonthKey, -1), [selectedMonthKey]);
+  const selectedShortLabel = useMemo(() => formatMonthShort(selectedMonthKey), [selectedMonthKey]);
+  const selectedLongName = useMemo(
+    () => formatMonthLong(selectedMonthKey).split(' ')[0],
+    [selectedMonthKey]
+  );
+  const prevLongName = useMemo(
+    () => formatMonthLong(prevMonthKey).split(' ')[0],
+    [prevMonthKey]
+  );
+
   const seriesPoints = useMemo(() => {
-    const months = HISTORICAL_MONTHS.map((m) => {
-      if (m.monthKey === '2026-12') {
-        return { ...m, income, expenses };
+    const windowKeys = [-5, -4, -3, -2, -1, 0].map((delta) =>
+      shiftMonthKey(selectedMonthKey, delta)
+    );
+    const months = windowKeys.map((mk) => {
+      const base = HISTORICAL_MONTHS.find((h) => h.monthKey === mk);
+      const month = formatMonthShort(mk);
+      if (mk === selectedMonthKey) {
+        return { month, monthKey: mk, income, expenses };
       }
-      const extraIncome = transactions
-        .filter((t) => t.monthKey === m.monthKey && t.type === 'income')
+      const txIncome = transactions
+        .filter((t) => t.monthKey === mk && t.type === 'income')
         .reduce((sum, t) => sum + t.amount, 0);
-      const extraExpenses = transactions
-        .filter((t) => t.monthKey === m.monthKey && t.type === 'expense')
+      const txExpenses = transactions
+        .filter((t) => t.monthKey === mk && t.type === 'expense')
         .reduce((sum, t) => sum + t.amount, 0);
       return {
-        ...m,
-        income: m.income + extraIncome,
-        expenses: m.expenses + extraExpenses,
+        month,
+        monthKey: mk,
+        income: (base?.income || 0) + txIncome,
+        expenses: (base?.expenses || 0) + txExpenses,
       };
     });
     const rawPeak = Math.max(...months.map((m) => Math.max(m.income, m.expenses)), 0);
@@ -88,41 +115,41 @@ export function AnalyticsScreen({
       expenseLine: expensePath,
       expenseArea: `${expensePath} L 312 130 L 8 130 Z`,
     };
-  }, [income, expenses, transactions]);
+  }, [selectedMonthKey, income, expenses, transactions]);
 
-  const novIncome = useMemo(
+  const prevIncome = useMemo(
     () =>
       transactions
-        .filter((t) => t.monthKey === '2026-11' && t.type === 'income')
+        .filter((t) => t.monthKey === prevMonthKey && t.type === 'income')
         .reduce((sum, t) => sum + t.amount, 0),
-    [transactions]
+    [transactions, prevMonthKey]
   );
 
-  const novExpenses = useMemo(
+  const prevExpenses = useMemo(
     () =>
       transactions
-        .filter((t) => t.monthKey === '2026-11' && t.type === 'expense')
+        .filter((t) => t.monthKey === prevMonthKey && t.type === 'expense')
         .reduce((sum, t) => sum + t.amount, 0),
-    [transactions]
+    [transactions, prevMonthKey]
   );
 
   const incomeDeltaPct =
-    novIncome > 0 ? Math.round(((income - novIncome) / novIncome) * 100) : null;
+    prevIncome > 0 ? Math.round(((income - prevIncome) / prevIncome) * 100) : null;
   const expenseDeltaPct =
-    novExpenses > 0 ? Math.round(((expenses - novExpenses) / novExpenses) * 100) : null;
+    prevExpenses > 0 ? Math.round(((expenses - prevExpenses) / prevExpenses) * 100) : null;
 
-  const savedVsNov = novExpenses - expenses;
-  const maxComparison = Math.max(expenses, novExpenses, 1);
-  const decWidth = expenses > 0 ? Math.min(100, Math.round((expenses / maxComparison) * 76)) : 0;
-  const novWidth = novExpenses > 0 ? Math.min(100, Math.round((novExpenses / maxComparison) * 76)) : 0;
+  const savedVsPrev = prevExpenses - expenses;
+  const maxComparison = Math.max(expenses, prevExpenses, 1);
+  const currentWidth = expenses > 0 ? Math.min(100, Math.round((expenses / maxComparison) * 76)) : 0;
+  const prevWidth = prevExpenses > 0 ? Math.min(100, Math.round((prevExpenses / maxComparison) * 76)) : 0;
 
   const topExpenses = useMemo(() => {
     return transactions
-      .filter((t) => t.type === 'expense')
+      .filter((t) => t.type === 'expense' && t.monthKey === selectedMonthKey)
       .slice()
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 2);
-  }, [transactions]);
+  }, [transactions, selectedMonthKey]);
 
   return (
     <>
@@ -134,9 +161,15 @@ export function AnalyticsScreen({
           <h1 className="font-headline text-headline-lg text-on-surface">Analytics</h1>
         </div>
         <div className="flex items-center gap-gutter-sm">
-          <span className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary glass-card">
-            {monthLabel}
-          </span>
+          <button
+            type="button"
+            onClick={onOpenMonthPicker}
+            aria-label="Select month"
+            className="inline-flex items-center gap-1 px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary hover:text-on-surface glass-card cursor-pointer transition-colors"
+          >
+            <span>{monthLabel}</span>
+            <span className="material-symbols-outlined text-[15px]">keyboard_arrow_down</span>
+          </button>
           <button
             type="button"
             onClick={onOpenCustomizer}
@@ -324,7 +357,7 @@ export function AnalyticsScreen({
               <span className="font-label text-label-sm text-neon-lime tabular-nums">
                 {incomeDeltaPct !== null
                   ? `${incomeDeltaPct >= 0 ? '+' : ''}${incomeDeltaPct}%`
-                  : 'Dec'}
+                  : selectedShortLabel}
               </span>
             </div>
             <span className="font-body text-body-sm text-on-surface-secondary">
@@ -346,7 +379,7 @@ export function AnalyticsScreen({
               <span className="font-label text-label-sm text-cyan tabular-nums">
                 {expenseDeltaPct !== null
                   ? `${expenseDeltaPct >= 0 ? '+' : ''}${expenseDeltaPct}%`
-                  : 'Dec'}
+                  : selectedShortLabel}
               </span>
             </div>
             <span className="font-body text-body-sm text-on-surface-secondary">
@@ -369,13 +402,13 @@ export function AnalyticsScreen({
                 Monthly Comparison
               </h2>
               <span className="font-label text-label-sm text-cyan shrink-0 tabular-nums">
-                {savedVsNov >= 0 ? `Net +${formatINR(savedVsNov)}` : `Net -${formatINR(Math.abs(savedVsNov))}`}
+                {savedVsPrev >= 0 ? `Net +${formatINR(savedVsPrev)}` : `Net -${formatINR(Math.abs(savedVsPrev))}`}
               </span>
             </div>
 
             <div className="flex flex-col gap-gutter-sm">
               <div className="flex items-center justify-between text-body-sm">
-                <span className="text-on-surface-secondary">December (Current)</span>
+                <span className="text-on-surface-secondary">{selectedLongName} (Selected)</span>
                 <span className="text-on-surface font-label text-label-sm tabular-nums">
                   {formatINR(expenses)}
                 </span>
@@ -383,20 +416,20 @@ export function AnalyticsScreen({
               <div className="w-full h-2 rounded-full bg-surface-secondary overflow-hidden">
                 <div
                   className="h-full rounded-full bg-neon-lime stretch-bar"
-                  style={{ width: `${decWidth}%`, animationDelay: '220ms' }}
+                  style={{ width: `${currentWidth}%`, animationDelay: '220ms' }}
                 />
               </div>
 
               <div className="flex items-center justify-between text-body-sm pt-gutter-xs">
-                <span className="text-on-surface-secondary">November (Previous)</span>
+                <span className="text-on-surface-secondary">{prevLongName} (Previous)</span>
                 <span className="text-on-surface-secondary font-label text-label-sm tabular-nums">
-                  {formatINR(novExpenses)}
+                  {formatINR(prevExpenses)}
                 </span>
               </div>
               <div className="w-full h-2 rounded-full bg-surface-secondary overflow-hidden">
                 <div
                   className="h-full rounded-full bg-soft-lavender stretch-bar"
-                  style={{ width: `${novWidth}%`, animationDelay: '260ms' }}
+                  style={{ width: `${prevWidth}%`, animationDelay: '260ms' }}
                 />
               </div>
             </div>

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth } from './lib/firebase';
 import { AppUpdateModal } from './components/AppUpdateModal';
 import { BottomNav } from './components/BottomNav';
+import { MonthPickerModal } from './components/MonthPickerModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { SnowBank } from './components/SnowBank';
 import { SplashScreen } from './components/SplashScreen';
@@ -18,7 +20,6 @@ import {
   DEFAULT_PROFILE,
   DEFAULT_TRANSACTIONS,
 } from './data/defaultData';
-import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
 import {
   createAccountInFirestore,
   createTransactionInFirestore,
@@ -45,6 +46,12 @@ import type {
   UserProfileData,
 } from './types/finance';
 import type { ThemeConfig } from './types/theme';
+import {
+  formatMonthLabel,
+  formatMonthShort,
+  getCurrentMonthKey,
+  shiftMonthKey,
+} from './utils/formatters';
 import {
   applyThemeToDocument,
   DEFAULT_THEME,
@@ -93,12 +100,20 @@ export default function App() {
   const [animReplayKey, setAnimReplayKey] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
   const [splashKey, setSplashKey] = useState(0);
+  const currentMonthKey = useMemo(() => getCurrentMonthKey(), []);
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(currentMonthKey);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [activityPeriodMode, setActivityPeriodMode] = useState<'this_month' | 'all'>('this_month');
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Firebase Auth State
-  const [authReady, setAuthReady] = useState(false);
+  // Firebase Auth State (passive observer only; no sign-in UI)
   const [user, setUser] = useState<User | null>(null);
+
+  // Shake-to-shatter snow state
+  const [snowShatterKey, setSnowShatterKey] = useState(0);
+  const [snowShattering, setSnowShattering] = useState(false);
+  const lastShakeAtRef = useRef(0);
+  const shatterTimerRef = useRef<number | null>(null);
 
   // Ledger State (starts clean at zero; persisted locally when signed out)
   const [profile, setProfile] = useState<UserProfileData>(initialLocal.profile);
@@ -167,6 +182,67 @@ export default function App() {
     }
   }, [activeTab]);
 
+  const triggerSnowShatter = useCallback(() => {
+    const now = Date.now();
+    if (now - lastShakeAtRef.current < 850) return;
+    lastShakeAtRef.current = now;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([18, 28, 12]);
+      }
+    } catch {
+      // ignore unsupported vibration APIs
+    }
+    setSnowShatterKey((k) => k + 1);
+    setSnowShattering(true);
+    if (shatterTimerRef.current) window.clearTimeout(shatterTimerRef.current);
+    shatterTimerRef.current = window.setTimeout(() => {
+      setSnowShattering(false);
+      shatterTimerRef.current = null;
+    }, 1550);
+  }, []);
+
+  useEffect(() => {
+    let lastX: number | null = null;
+    let lastY: number | null = null;
+    let lastZ: number | null = null;
+
+    const handleDeviceMotion = (event: DeviceMotionEvent) => {
+      const acc = event.accelerationIncludingGravity || event.acceleration;
+      if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
+      if (lastX === null || lastY === null || lastZ === null) {
+        lastX = acc.x;
+        lastY = acc.y;
+        lastZ = acc.z;
+        return;
+      }
+      const delta =
+        Math.abs(acc.x - lastX) + Math.abs(acc.y - lastY) + Math.abs(acc.z - lastZ);
+      lastX = acc.x;
+      lastY = acc.y;
+      lastZ = acc.z;
+      if (delta > 21) {
+        triggerSnowShatter();
+      }
+    };
+
+    const handleKeyShortcut = (e: KeyboardEvent) => {
+      if (e.shiftKey && (e.key === 'S' || e.key === 's')) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        triggerSnowShatter();
+      }
+    };
+
+    window.addEventListener('devicemotion', handleDeviceMotion);
+    window.addEventListener('keydown', handleKeyShortcut);
+    return () => {
+      window.removeEventListener('devicemotion', handleDeviceMotion);
+      window.removeEventListener('keydown', handleKeyShortcut);
+      if (shatterTimerRef.current) window.clearTimeout(shatterTimerRef.current);
+    };
+  }, [triggerSnowShatter]);
+
   const handleChangeTheme = useCallback((next: ThemeConfig, replay?: boolean) => {
     setTheme(next);
     if (replay) {
@@ -197,7 +273,6 @@ export default function App() {
       }
 
       setUser(currentUser);
-      setAuthReady(true);
 
       if (!currentUser) {
         const saved = loadLocalLedger();
@@ -246,17 +321,21 @@ export default function App() {
     }
   }, [user, profile, accounts, budgets, transactions]);
 
+  const prevMonthKey = useMemo(() => shiftMonthKey(selectedMonthKey, -1), [selectedMonthKey]);
+  const selectedMonthLabel = useMemo(() => formatMonthLabel(selectedMonthKey), [selectedMonthKey]);
+  const prevMonthShort = useMemo(() => formatMonthShort(prevMonthKey), [prevMonthKey]);
+
   const decTransactions = useMemo(
-    () => transactions.filter((t) => t.monthKey === '2026-12'),
-    [transactions]
+    () => transactions.filter((t) => t.monthKey === selectedMonthKey),
+    [transactions, selectedMonthKey]
   );
 
   const novExpenses = useMemo(
     () =>
       transactions
-        .filter((t) => t.type === 'expense' && t.monthKey === '2026-11')
+        .filter((t) => t.type === 'expense' && t.monthKey === prevMonthKey)
         .reduce((sum, t) => sum + t.amount, 0),
-    [transactions]
+    [transactions, prevMonthKey]
   );
 
   const monthlyIncome = useMemo(
@@ -278,8 +357,15 @@ export default function App() {
   const monthlySaved = monthlyIncome - monthlyExpenses;
   const savingsRate =
     monthlyIncome > 0 ? Math.max(0, (monthlySaved / monthlyIncome) * 100) : 0;
+  const daysElapsedForMonth = useMemo(() => {
+    if (selectedMonthKey === currentMonthKey) {
+      return Math.max(1, new Date().getDate());
+    }
+    const [y, m] = selectedMonthKey.split('-').map(Number);
+    return Math.max(1, new Date(y || 2026, m || 12, 0).getDate());
+  }, [selectedMonthKey, currentMonthKey]);
   const dailyAvgSpend =
-    monthlyExpenses > 0 ? Math.round(monthlyExpenses / Math.max(1, new Date().getDate())) : 0;
+    monthlyExpenses > 0 ? Math.round(monthlyExpenses / daysElapsedForMonth) : 0;
 
   const totalBalance = useMemo(() => {
     const positiveSum = accounts
@@ -294,8 +380,9 @@ export default function App() {
   );
 
   const handleAddTransaction = async (tx: TransactionItem) => {
-    if (tx.monthKey !== '2026-12') {
-      setActivityPeriodMode('all');
+    if (tx.monthKey !== selectedMonthKey) {
+      setSelectedMonthKey(tx.monthKey);
+      setActivityPeriodMode('this_month');
     }
     const targetAcc = accounts.find((a) => a.id === tx.accountId);
     if (user) {
@@ -390,25 +477,16 @@ export default function App() {
     setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
   };
 
-  const handleSignIn = async () => {
-    setStatusNotice(null);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : 'Google Sign-In failed.');
-    }
-  };
-
-  const handleSignOut = async () => {
-    setStatusNotice(null);
-    await signOutUser();
-  };
-
   return (
-    <div className="h-full w-full overflow-hidden max-w-md mx-auto bg-surface glass-backdrop flex flex-col relative md:border-x md:border-outline-subtle/60">
+    <div
+      className={`h-full w-full overflow-hidden max-w-md mx-auto bg-surface glass-backdrop flex flex-col relative md:border-x md:border-outline-subtle/60 ${
+        snowShattering ? 'snow-shattering' : ''
+      }`}
+    >
       <WinterOverlay
         enabled={theme.design.showSnowfall}
         snowSpeed={theme.motion.snowSpeed}
+        shatterKey={snowShatterKey}
       />
 
       <div className="flex-1 min-h-0 relative flex flex-col">
@@ -435,7 +513,8 @@ export default function App() {
           <div key={`${activeTab}-${animReplayKey}`} className="flex flex-col flex-1">
             {activeTab === 'summary' && (
               <SummaryScreen
-                monthLabel="Dec 2026"
+                monthLabel={selectedMonthLabel}
+                prevMonthShort={prevMonthShort}
                 totalBalance={totalBalance}
                 income={monthlyIncome}
                 expenses={monthlyExpenses}
@@ -447,6 +526,7 @@ export default function App() {
                 recentTransactions={sortedRecentTransactions}
                 allDecTransactions={decTransactions}
                 onNavigate={setActiveTab}
+                onOpenMonthPicker={() => setMonthPickerOpen(true)}
                 themeColors={theme.colors}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
                 onReplaySplash={handleReplaySplash}
@@ -457,8 +537,10 @@ export default function App() {
               <ActivityScreen
                 transactions={transactions}
                 monthlyExpenses={monthlyExpenses}
+                selectedMonthKey={selectedMonthKey}
+                currentMonthKey={currentMonthKey}
                 periodMode={activityPeriodMode}
-                onChangePeriodMode={setActivityPeriodMode}
+                onOpenMonthPicker={() => setMonthPickerOpen(true)}
                 onNavigate={setActiveTab}
                 onOpenQuickAdd={() => setQuickAddOpen(true)}
                 onDeleteTransaction={handleDeleteTransaction}
@@ -469,11 +551,13 @@ export default function App() {
 
             {activeTab === 'budget' && (
               <BudgetScreen
-                monthLabel="Dec 2026"
+                monthLabel={selectedMonthLabel}
+                selectedMonthKey={selectedMonthKey}
                 ownerId={user?.uid || 'local_preview'}
                 monthlyBudget={profile.monthlyBudget}
                 budgets={budgets}
                 transactions={transactions}
+                onOpenMonthPicker={() => setMonthPickerOpen(true)}
                 onUpdateMonthlyBudget={handleUpdateMonthlyBudget}
                 onUpdateCategoryBudget={handleUpdateCategoryBudget}
                 onDeleteCategoryBudget={handleDeleteCategoryBudget}
@@ -483,11 +567,13 @@ export default function App() {
 
             {activeTab === 'analytics' && (
               <AnalyticsScreen
-                monthLabel="Dec 2026"
+                monthLabel={selectedMonthLabel}
+                selectedMonthKey={selectedMonthKey}
                 totalBalance={totalBalance}
                 income={monthlyIncome}
                 expenses={monthlyExpenses}
                 transactions={transactions}
+                onOpenMonthPicker={() => setMonthPickerOpen(true)}
                 onNavigate={setActiveTab}
                 onOpenCustomizer={() => setCustomizerOpen(true)}
               />
@@ -495,12 +581,9 @@ export default function App() {
 
             {activeTab === 'accounts' && (
               <AccountsScreen
-                user={user}
-                authReady={authReady}
+                ownerId={user?.uid || 'local_preview'}
                 accounts={accounts}
                 totalBalance={totalBalance}
-                onSignIn={handleSignIn}
-                onSignOut={handleSignOut}
                 onAddAccount={handleAddAccount}
                 onUpdateAccountBalance={handleUpdateAccountBalance}
                 onDeleteAccount={handleDeleteAccount}
@@ -554,6 +637,21 @@ export default function App() {
         onReplayAnimations={handleReplayAnimations}
         onReplaySplash={handleReplaySplash}
         onClose={() => setCustomizerOpen(false)}
+      />
+
+      <MonthPickerModal
+        open={monthPickerOpen}
+        selectedMonthKey={selectedMonthKey}
+        currentMonthKey={currentMonthKey}
+        showAllOption={activeTab === 'activity'}
+        isAllSelected={activeTab === 'activity' && activityPeriodMode === 'all'}
+        transactions={transactions}
+        onSelectMonth={(mk) => {
+          setSelectedMonthKey(mk);
+          setActivityPeriodMode('this_month');
+        }}
+        onSelectAll={() => setActivityPeriodMode('all')}
+        onClose={() => setMonthPickerOpen(false)}
       />
 
       <AppUpdateModal

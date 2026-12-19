@@ -14,6 +14,7 @@ interface SpendingSlice {
 
 interface SummaryScreenProps {
   monthLabel: string;
+  prevMonthShort: string;
   totalBalance: number;
   income: number;
   expenses: number;
@@ -25,6 +26,7 @@ interface SummaryScreenProps {
   recentTransactions: TransactionItem[];
   allDecTransactions: TransactionItem[];
   onNavigate: (tab: TabId) => void;
+  onOpenMonthPicker: () => void;
   themeColors: ThemeColors;
   onOpenCustomizer: () => void;
   onReplaySplash?: () => void;
@@ -58,6 +60,7 @@ function buildPieSlicePath(
 
 export function SummaryScreen({
   monthLabel,
+  prevMonthShort,
   totalBalance,
   income,
   expenses,
@@ -69,6 +72,7 @@ export function SummaryScreen({
   recentTransactions,
   allDecTransactions,
   onNavigate,
+  onOpenMonthPicker,
   themeColors,
   onOpenCustomizer,
   onReplaySplash,
@@ -154,9 +158,15 @@ export function SummaryScreen({
           </div>
         </div>
         <div className="flex items-center gap-gutter-sm">
-          <span className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary glass-card">
-            {monthLabel}
-          </span>
+          <button
+            type="button"
+            onClick={onOpenMonthPicker}
+            aria-label="Select month"
+            className="inline-flex items-center gap-1 px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary hover:text-on-surface glass-card cursor-pointer transition-colors"
+          >
+            <span>{monthLabel}</span>
+            <span className="material-symbols-outlined text-[15px]">keyboard_arrow_down</span>
+          </button>
           <button
             type="button"
             onClick={onOpenCustomizer}
@@ -229,8 +239,8 @@ export function SummaryScreen({
             <span className="font-body text-body-sm text-on-surface-secondary">
               {spendDeltaPct !== null
                 ? spendDeltaPct >= 0
-                  ? `+${spendDeltaPct}% less vs Nov`
-                  : `${Math.abs(spendDeltaPct)}% more vs Nov`
+                  ? `+${spendDeltaPct}% less vs ${prevMonthShort}`
+                  : `${Math.abs(spendDeltaPct)}% more vs ${prevMonthShort}`
                 : expenses === 0 && income === 0
                 ? 'Start adding entries'
                 : 'Current month'}

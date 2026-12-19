@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import type { User } from 'firebase/auth';
 import { getAppVersion, type AppUpdateInfo } from '../../services/updateService';
 import type { AccountItem, AccountKind } from '../../types/finance';
 import { createSafeId, formatINR } from '../../utils/formatters';
 
 interface AccountsScreenProps {
-  user: User | null;
-  authReady: boolean;
+  ownerId: string;
   accounts: AccountItem[];
   totalBalance: number;
-  onSignIn: () => void;
-  onSignOut: () => void;
   onAddAccount: (account: AccountItem) => void;
   onUpdateAccountBalance: (accountId: string, newBalance: number) => void;
   onDeleteAccount: (accountId: string) => void;
@@ -20,12 +16,9 @@ interface AccountsScreenProps {
 }
 
 export function AccountsScreen({
-  user,
-  authReady,
+  ownerId,
   accounts,
   totalBalance,
-  onSignIn,
-  onSignOut,
   onAddAccount,
   onUpdateAccountBalance,
   onDeleteAccount,
@@ -71,7 +64,7 @@ export function AccountsScreen({
 
     onAddAccount({
       id: createSafeId('acc'),
-      ownerId: user?.uid || 'local_preview',
+      ownerId,
       name: cleanName.slice(0, 60),
       kind: accKind,
       lastFour: cleanLastFour,
@@ -96,25 +89,6 @@ export function AccountsScreen({
           <h1 className="font-headline text-headline-lg text-on-surface">Accounts</h1>
         </div>
         <div className="flex items-center gap-gutter-sm">
-          {authReady && (
-            user ? (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="px-gutter-md py-gutter-xs rounded-full bg-surface-card border border-outline-subtle font-label text-label-sm text-on-surface-secondary hover:text-on-surface glass-card cursor-pointer transition-colors"
-              >
-                Sign out
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="px-gutter-md py-gutter-xs rounded-full bg-neon-lime text-on-neon-lime font-label text-label-sm cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                Sign in with Google
-              </button>
-            )
-          )}
           <button
             type="button"
             onClick={onOpenCustomizer}

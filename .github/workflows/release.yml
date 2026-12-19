@@ -249,7 +249,7 @@ jobs:
           grep -E "applicationId|versionCode|versionName" android/app/build.gradle || true
 
           if [ -d assets ]; then
-            npx capacitor-assets generate --android --iconBackgroundColor '#FFFFFF' --splashBackgroundColor '#0D080B'
+            npx capacitor-assets generate --android --iconBackgroundColor '#0D080B' --splashBackgroundColor '#0D080B'
           fi
           npx cap sync android
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then

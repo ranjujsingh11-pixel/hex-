@@ -6,14 +6,20 @@ import {
   formatDateHeader,
   formatINR,
   formatINRSigned,
+  formatMonthLabel,
+  formatMonthLong,
+  formatMonthShort,
+  shiftMonthKey,
 } from '../../utils/formatters';
 import { SnowBank } from '../SnowBank';
 
 interface ActivityScreenProps {
   transactions: TransactionItem[];
   monthlyExpenses: number;
+  selectedMonthKey: string;
+  currentMonthKey: string;
   periodMode: 'this_month' | 'all';
-  onChangePeriodMode: (mode: 'this_month' | 'all') => void;
+  onOpenMonthPicker: () => void;
   onNavigate: (tab: TabId) => void;
   onOpenQuickAdd: () => void;
   onDeleteTransaction: (tx: TransactionItem) => void;
@@ -27,8 +33,10 @@ type SortMode = 'newest' | 'highest' | 'lowest';
 export function ActivityScreen({
   transactions,
   monthlyExpenses,
+  selectedMonthKey,
+  currentMonthKey,
   periodMode,
-  onChangePeriodMode,
+  onOpenMonthPicker,
   onNavigate,
   onOpenQuickAdd,
   onDeleteTransaction,
@@ -40,27 +48,40 @@ export function ActivityScreen({
   const [activeBarIdx, setActiveBarIdx] = useState<number | null>(null);
   const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
 
+  const prevMonthKey = useMemo(() => shiftMonthKey(selectedMonthKey, -1), [selectedMonthKey]);
+  const selectedShortMonth = useMemo(() => formatMonthShort(selectedMonthKey), [selectedMonthKey]);
+  const prevShortMonth = useMemo(() => formatMonthShort(prevMonthKey), [prevMonthKey]);
+  const selectedLongMonth = useMemo(() => formatMonthLong(selectedMonthKey), [selectedMonthKey]);
+  const periodLabel =
+    periodMode === 'all'
+      ? 'All recorded'
+      : selectedMonthKey === currentMonthKey
+      ? `This month · ${selectedShortMonth}`
+      : formatMonthLabel(selectedMonthKey);
+
   const allExpenses = useMemo(
     () => transactions.filter((t) => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0),
     [transactions]
   );
   const displayedExpenses = periodMode === 'this_month' ? monthlyExpenses : allExpenses;
 
-  const novExpenses = useMemo(
+  const prevMonthExpenses = useMemo(
     () =>
       transactions
-        .filter((t) => t.type === 'expense' && t.monthKey === '2026-11')
+        .filter((t) => t.type === 'expense' && t.monthKey === prevMonthKey)
         .reduce((sum, t) => sum + t.amount, 0),
-    [transactions]
+    [transactions, prevMonthKey]
   );
   const deltaPct =
-    novExpenses > 0 ? Math.round(((novExpenses - monthlyExpenses) / novExpenses) * 100) : null;
+    periodMode === 'this_month' && prevMonthExpenses > 0
+      ? Math.round(((prevMonthExpenses - monthlyExpenses) / prevMonthExpenses) * 100)
+      : null;
 
   // Compute 16 day-bucket spend bars across the 31 days of the month
   const dailyBars = useMemo(() => {
     const buckets = new Array<number>(16).fill(0);
     const expensesOnly = transactions.filter(
-      (t) => t.type === 'expense' && (periodMode === 'all' || t.monthKey === '2026-12')
+      (t) => t.type === 'expense' && (periodMode === 'all' || t.monthKey === selectedMonthKey)
     );
     if (expensesOnly.length === 0) {
       return buckets.map((val, idx) => ({
@@ -68,7 +89,7 @@ export function ActivityScreen({
         amount: val,
         pct: 0,
         dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} ${
-          periodMode === 'this_month' ? 'Dec' : 'day'
+          periodMode === 'this_month' ? selectedShortMonth : 'day'
         }`,
       }));
     }
@@ -86,11 +107,11 @@ export function ActivityScreen({
         amount: val,
         pct,
         dayRange: `${idx * 2 + 1}–${Math.min(31, idx * 2 + 2)} ${
-          periodMode === 'this_month' ? 'Dec' : 'day'
+          periodMode === 'this_month' ? selectedShortMonth : 'day'
         }`,
       };
     });
-  }, [transactions, periodMode]);
+  }, [transactions, periodMode, selectedMonthKey, selectedShortMonth]);
 
   const peakBar = useMemo(() => {
     return Math.max(...dailyBars.map((b) => b.amount), 0);
@@ -106,7 +127,7 @@ export function ActivityScreen({
   const filteredTransactions = useMemo(() => {
     let list = [...transactions];
     if (periodMode === 'this_month') {
-      list = list.filter((t) => t.monthKey === '2026-12');
+      list = list.filter((t) => t.monthKey === selectedMonthKey);
     }
     if (filterMode !== 'all') {
       list = list.filter((t) => t.type === filterMode);
@@ -119,7 +140,7 @@ export function ActivityScreen({
       list.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
     }
     return list;
-  }, [transactions, periodMode, filterMode, sortMode]);
+  }, [transactions, periodMode, selectedMonthKey, filterMode, sortMode]);
 
   const groupedTransactions = useMemo(() => {
     if (sortMode !== 'newest') {
@@ -192,10 +213,11 @@ export function ActivityScreen({
 
         <button
           type="button"
-          onClick={() => onChangePeriodMode(periodMode === 'this_month' ? 'all' : 'this_month')}
-          className="mt-gutter-lg inline-flex items-center gap-gutter-xs text-on-surface-secondary hover:text-on-surface font-body text-body-md cursor-pointer transition-colors stretch-row"
+          onClick={onOpenMonthPicker}
+          aria-label="Select month"
+          className="mt-gutter-lg inline-flex items-center gap-gutter-xs px-3 py-1 rounded-full bg-surface-card/70 border border-outline-subtle text-on-surface-secondary hover:text-on-surface font-body text-body-md cursor-pointer transition-colors stretch-row"
         >
-          <span>{periodMode === 'this_month' ? 'This month' : 'All recorded'}</span>
+          <span>{periodLabel}</span>
           <span className="material-symbols-outlined text-title-sm">keyboard_arrow_down</span>
         </button>
 
@@ -218,15 +240,17 @@ export function ActivityScreen({
                 </span>
               </span>
               <span className="font-label text-label-sm text-neon-lime tabular-nums">
-                {Math.abs(deltaPct)}% from Nov
+                {Math.abs(deltaPct)}% from {prevShortMonth}
               </span>
             </>
           ) : (
             <span className="font-label text-label-sm text-on-surface-secondary">
-              {transactions.length === 0
-                ? 'No entries yet · Tap + to add'
+              {filteredTransactions.length === 0
+                ? periodMode === 'all'
+                  ? 'No entries yet · Tap + to add'
+                  : `No entries in ${selectedLongMonth}`
                 : periodMode === 'this_month'
-                ? 'December 2026 spend'
+                ? `${selectedLongMonth} spend`
                 : 'All recorded spend'}
             </span>
           )}
