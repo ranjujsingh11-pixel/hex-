@@ -162,6 +162,8 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: nex-android-signing-keystore-v1
+          restore-keys: |
+            nex-android-signing-keystore-
 
       - name: Build Android APK with Capacitor
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
@@ -169,11 +171,13 @@ jobs:
           RELEASE_VERSION: ${{ steps.release_meta.outputs.version }}
           RELEASE_VERSION_CODE: ${{ steps.release_meta.outputs.version_code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           mkdir -p ~/.android
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
-            echo "Loaded persistent signing keystore from ANDROID_KEYSTORE_BASE64 secret."
+            echo "Loaded permanent signing keystore from ANDROID_KEYSTORE_BASE64 secret."
           elif [ ! -f ~/.android/debug.keystore ]; then
             keytool -genkey -v \
               -keystore ~/.android/debug.keystore \
@@ -185,9 +189,14 @@ jobs:
               -validity 10000 \
               -dname "CN=Expense Tracker,O=Expense Tracker,C=IN"
             echo "Generated persistent signing keystore (cached across future builds)."
+            echo "::warning::For permanent multi-month in-place updates, add ANDROID_KEYSTORE_BASE64 secret in GitHub repo settings so signing keys never expire from cache."
           else
             echo "Reusing cached persistent signing keystore for in-place APK updates."
           fi
+
+          STORE_PASS="${ANDROID_KEYSTORE_PASSWORD:-android}"
+          KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | grep -E "SHA256:|Alias name:|Valid from:" || true
 
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
@@ -202,6 +211,31 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+
+          # Inject native in-place APK updater plugin & FileProvider paths
+          mkdir -p android/app/src/main/java/com/nex/app
+          mkdir -p android/app/src/main/res/xml
+          cp .github/android/ApkUpdaterPlugin.java android/app/src/main/java/com/nex/app/ApkUpdaterPlugin.java
+          cp .github/android/MainActivity.java android/app/src/main/java/com/nex/app/MainActivity.java
+          cp .github/android/file_paths.xml android/app/src/main/res/xml/file_paths.xml
+
+          # Ensure REQUEST_INSTALL_PACKAGES permission exists in AndroidManifest.xml
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(p)) {
+              let m = fs.readFileSync(p, "utf8");
+              if (!m.includes("android.permission.REQUEST_INSTALL_PACKAGES")) {
+                m = m.replace(
+                  "<application",
+                  "    <uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\" />\n\n    <application"
+                );
+                fs.writeFileSync(p, m);
+              }
+            }
+          '
+
+          # Keep versionCode strictly increasing and versionName synced for in-place updates
           node -e '
             const fs = require("fs");
             const p = "android/app/build.gradle";
@@ -212,6 +246,8 @@ jobs:
               fs.writeFileSync(p, g);
             }
           '
+          grep -E "applicationId|versionCode|versionName" android/app/build.gradle || true
+
           if [ -d assets ]; then
             npx capacitor-assets generate --android --iconBackgroundColor '#FFFFFF' --splashBackgroundColor '#0D080B'
           fi

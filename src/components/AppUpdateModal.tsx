@@ -3,8 +3,10 @@ import {
   formatApkSize,
   getAppVersion,
   getSavedUpdateRepo,
+  isNativeApkUpdaterAvailable,
   refreshWebApp,
   saveUpdateRepo,
+  startInPlaceApkUpdate,
   type AppUpdateInfo,
 } from '../services/updateService';
 
@@ -41,12 +43,21 @@ export function AppUpdateModal({
   const [repoInput, setRepoInput] = useState(() => getSavedUpdateRepo());
   const [showRepoEditor, setShowRepoEditor] = useState(false);
   const [downloadStarted, setDownloadStarted] = useState(false);
+  const [updatingNative, setUpdatingNative] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
+  const [nativeStatusMsg, setNativeStatusMsg] = useState<string | null>(null);
+  const [nativeError, setNativeError] = useState<string | null>(null);
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const dragStartYRef = useRef<number | null>(null);
+  const hasNativeUpdater = isNativeApkUpdaterAvailable();
 
   useEffect(() => {
     if (!open) {
       setDownloadStarted(false);
+      setUpdatingNative(false);
+      setDownloadPercent(null);
+      setNativeStatusMsg(null);
+      setNativeError(null);
     }
   }, [open, updateInfo?.latestTag]);
 
@@ -82,6 +93,39 @@ export function AppUpdateModal({
 
   const handleStartDownload = () => {
     setDownloadStarted(true);
+    setNativeError(null);
+  };
+
+  const handleNativeUpdate = async () => {
+    if (!apkUrl || updatingNative) return;
+    setUpdatingNative(true);
+    setDownloadPercent(0);
+    setNativeError(null);
+    setNativeStatusMsg('Downloading update inside Expense Tracker…');
+    try {
+      const status = await startInPlaceApkUpdate(apkUrl, (pct) => {
+        setDownloadPercent(pct);
+      });
+      if (status === 'needs_permission') {
+        setDownloadPercent(null);
+        setNativeStatusMsg(
+          'Allow "Install unknown apps" for Expense Tracker in Settings, then tap Update Now again.'
+        );
+      } else {
+        setDownloadPercent(100);
+        setNativeStatusMsg(
+          'Opening Android installer — tap Update to upgrade directly without uninstalling.'
+        );
+      }
+    } catch (err) {
+      setNativeStatusMsg(null);
+      setDownloadPercent(null);
+      setNativeError(
+        err instanceof Error ? err.message : 'Unable to start in-app update.'
+      );
+    } finally {
+      setUpdatingNative(false);
+    }
   };
 
   return (
@@ -196,9 +240,9 @@ export function AppUpdateModal({
           </p>
         </div>
 
-        {error && (
+        {(error || nativeError) && (
           <div className="rounded-2xl bg-surface-secondary border border-outline px-4 py-3 font-body text-body-sm text-coral">
-            {error}
+            {nativeError || error}
           </div>
         )}
 
@@ -235,9 +279,20 @@ export function AppUpdateModal({
           </div>
         </div>
 
-        {downloadStarted && (
-          <div className="rounded-2xl bg-neon-lime-container/70 border border-neon-lime/35 px-4 py-2.5 font-body text-[12px] text-on-neon-lime-container">
-            Download started. Once complete, open the downloaded APK to update in place without deleting your app.
+        {(downloadStarted || nativeStatusMsg || downloadPercent !== null) && (
+          <div className="rounded-2xl bg-neon-lime-container/70 border border-neon-lime/35 px-4 py-3 flex flex-col gap-2">
+            <p className="font-body text-[12px] text-on-neon-lime-container">
+              {nativeStatusMsg ||
+                'Download started. Open the downloaded APK and tap Update to upgrade in place without deleting your app.'}
+            </p>
+            {downloadPercent !== null && (
+              <div className="w-full h-1.5 rounded-full bg-surface/60 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-neon-lime transition-all duration-150"
+                  style={{ width: `${downloadPercent}%` }}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -245,8 +300,9 @@ export function AppUpdateModal({
         <div className="grid grid-cols-2 gap-3 pt-1">
           <button
             type="button"
+            disabled={updatingNative}
             onClick={hasUpdate ? onSnooze : () => void refreshWebApp()}
-            className="h-12 rounded-full bg-surface-elevated border border-outline/80 text-on-surface font-label text-[14px] flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 active:scale-[0.98] transition-all"
+            className="h-12 rounded-full bg-surface-elevated border border-outline/80 text-on-surface font-label text-[14px] flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50"
           >
             {hasUpdate ? (
               <span>Later</span>
@@ -258,7 +314,23 @@ export function AppUpdateModal({
             )}
           </button>
 
-          {hasUpdate && apkUrl ? (
+          {hasUpdate && apkUrl && hasNativeUpdater ? (
+            <button
+              type="button"
+              disabled={updatingNative}
+              onClick={() => void handleNativeUpdate()}
+              className="h-12 rounded-full bg-neon-lime text-on-neon-lime font-label text-[14px] font-semibold flex items-center justify-center gap-1.5 lime-glow cursor-pointer hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-70"
+            >
+              <span className="material-symbols-outlined text-[18px]">download</span>
+              <span>
+                {updatingNative
+                  ? downloadPercent !== null
+                    ? `${downloadPercent}%`
+                    : 'Updating…'
+                  : 'Update Now'}
+              </span>
+            </button>
+          ) : hasUpdate && apkUrl ? (
             <a
               href={apkUrl}
               target="_blank"
@@ -270,6 +342,16 @@ export function AppUpdateModal({
               <span className="material-symbols-outlined text-[18px]">download</span>
               <span>Update Now</span>
             </a>
+          ) : apkUrl && updateInfo?.found && hasNativeUpdater ? (
+            <button
+              type="button"
+              disabled={updatingNative}
+              onClick={() => void handleNativeUpdate()}
+              className="h-12 rounded-full bg-neon-lime text-on-neon-lime font-label text-[14px] font-semibold flex items-center justify-center gap-1.5 lime-glow cursor-pointer hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-70"
+            >
+              <span className="material-symbols-outlined text-[18px]">download</span>
+              <span>{updatingNative ? 'Updating…' : 'Install APK'}</span>
+            </button>
           ) : apkUrl && updateInfo?.found ? (
             <a
               href={apkUrl}

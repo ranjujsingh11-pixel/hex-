@@ -19,6 +19,71 @@ const REPO_STORAGE_KEY = 'nex_update_repo_v1';
 const SNOOZE_TAG_KEY = 'nex_update_snoozed_tag_v1';
 export const DEFAULT_UPDATE_REPO = 'ranjujsingh11-pixel/hex-';
 
+interface NativeApkUpdaterPlugin {
+  getAppInfo(): Promise<{ packageName: string; versionName: string; versionCode: number }>;
+  downloadAndInstall(options: { url: string }): Promise<{ status: 'installing' | 'needs_permission' }>;
+  addListener(
+    eventName: 'downloadProgress',
+    listener: (data: { percent: number; downloadedBytes: number; totalBytes: number }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+function getNativeApkUpdater(): NativeApkUpdaterPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+      Plugins?: { ApkUpdater?: NativeApkUpdaterPlugin };
+    };
+  };
+  const plugin = win.Capacitor?.Plugins?.ApkUpdater;
+  if (plugin && typeof plugin.downloadAndInstall === 'function') {
+    return plugin;
+  }
+  return null;
+}
+
+export function isNativeApkUpdaterAvailable(): boolean {
+  return getNativeApkUpdater() !== null;
+}
+
+export async function getNativeInstalledVersion(): Promise<string | null> {
+  const plugin = getNativeApkUpdater();
+  if (!plugin) return null;
+  try {
+    const info = await plugin.getAppInfo();
+    return info.versionName ? info.versionName.trim().replace(/^v/i, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function startInPlaceApkUpdate(
+  apkUrl: string,
+  onProgress?: (percent: number) => void
+): Promise<'installing' | 'needs_permission'> {
+  const plugin = getNativeApkUpdater();
+  if (!plugin) {
+    throw new Error('Native in-app updater is only available inside the Android APK.');
+  }
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+  try {
+    if (onProgress && typeof plugin.addListener === 'function') {
+      listenerHandle = await plugin.addListener('downloadProgress', (data) => {
+        if (typeof data.percent === 'number') {
+          onProgress(Math.max(0, Math.min(100, Math.round(data.percent))));
+        }
+      });
+    }
+    const result = await plugin.downloadAndInstall({ url: apkUrl });
+    return result?.status === 'needs_permission' ? 'needs_permission' : 'installing';
+  } finally {
+    if (listenerHandle) {
+      await listenerHandle.remove().catch(() => {});
+    }
+  }
+}
+
 export function formatApkSize(bytes: number | null | undefined): string {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
   if (bytes >= 1024 * 1024) {
@@ -183,7 +248,8 @@ async function fetchDirectFromGitHub(repo: string): Promise<RawReleasePayload> {
 }
 
 export async function checkForAppUpdate(repoOverride?: string): Promise<AppUpdateInfo> {
-  const currentVersion = getAppVersion();
+  const nativeVersion = await getNativeInstalledVersion();
+  const currentVersion = nativeVersion || getAppVersion();
   const repo = repoOverride ? saveUpdateRepo(repoOverride) : getSavedUpdateRepo();
 
   let payload: RawReleasePayload | null = null;
