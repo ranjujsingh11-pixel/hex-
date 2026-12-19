@@ -24,6 +24,11 @@ on:
         required: true
         default: false
         type: boolean
+      allow_new_keystore:
+        description: 'Emergency only: allow generating a new signing key if the old one was permanently lost (users must reinstall once)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -156,31 +161,108 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Restore persistent Android signing key
+      - name: Restore cached Android signing keystore
+        id: keystore_cache
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: nex-android-signing-keystore-v1
           restore-keys: |
             nex-android-signing-keystore-
 
-      - name: Build Android APK with Capacitor
+      - name: Prepare & lock persistent Android signing keystore
+        id: keystore_setup
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
         env:
-          RELEASE_VERSION: ${{ steps.release_meta.outputs.version }}
-          RELEASE_VERSION_CODE: ${{ steps.release_meta.outputs.version_code }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_TAG: ${{ steps.release_meta.outputs.tag }}
+          CACHE_HIT: ${{ steps.keystore_cache.outputs.cache-hit }}
+          ALLOW_NEW_KEYSTORE: ${{ inputs.allow_new_keystore }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256_SECRET: ${{ secrets.ANDROID_CERT_SHA256 }}
+          ANDROID_CERT_SHA256_VAR: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
-          mkdir -p ~/.android
+          set -euo pipefail
+          KEYSTORE_PATH="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+
+          # Inspect previous GitHub Release for an existing APK and published cert-sha256.txt
+          eval "$(node -e '
+            (async () => {
+              const repo = process.env.GITHUB_REPOSITORY;
+              const token = process.env.GH_TOKEN;
+              const currentTag = process.env.CURRENT_TAG;
+              let hasPrevApk = false;
+              let prevTag = "";
+              let prevSha = "";
+              try {
+                const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=15`, {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: "application/vnd.github+json",
+                    "User-Agent": "expense-tracker-release-workflow"
+                  }
+                });
+                if (res.ok) {
+                  const releases = await res.json();
+                  for (const rel of releases) {
+                    if (rel.draft || rel.tag_name === currentTag) continue;
+                    const assets = Array.isArray(rel.assets) ? rel.assets : [];
+                    const apk = assets.find((a) => String(a.name || "").toLowerCase().endsWith(".apk"));
+                    if (apk) {
+                      hasPrevApk = true;
+                      prevTag = rel.tag_name || "";
+                      const shaAsset = assets.find((a) => a.name === "cert-sha256.txt");
+                      if (shaAsset && shaAsset.url) {
+                        const sRes = await fetch(shaAsset.url, {
+                          headers: {
+                            Authorization: `Bearer ${token}`,
+                            Accept: "application/octet-stream",
+                            "User-Agent": "expense-tracker-release-workflow"
+                          }
+                        });
+                        if (sRes.ok) {
+                          prevSha = (await sRes.text()).replace(/[^A-Fa-f0-9:]/g, "").trim();
+                        }
+                      }
+                      break;
+                    }
+                  }
+                }
+              } catch (err) {
+                console.error("Warning: failed to query previous releases:", err.message);
+              }
+              console.log(`HAS_PREV_APK=${hasPrevApk}`);
+              console.log(`PREV_TAG=${JSON.stringify(prevTag)}`);
+              console.log(`PREV_CERT_SHA256=${JSON.stringify(prevSha)}`);
+            })();
+          ')"
+
+          GENERATED="false"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
+            if [ ! -s "$KEYSTORE_PATH" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 decoded to an empty file."
+              exit 1
+            fi
             echo "Loaded permanent signing keystore from ANDROID_KEYSTORE_BASE64 secret."
-          elif [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkey -v \
-              -keystore ~/.android/debug.keystore \
+          elif [ -f "$KEYSTORE_PATH" ]; then
+            echo "Reusing cached persistent signing keystore (cache-hit=$CACHE_HIT)."
+            echo "::warning::To guarantee your SHA-256 fingerprint never expires or resets, save this keystore in GitHub Secrets as ANDROID_KEYSTORE_BASE64."
+          else
+            if [ "$HAS_PREV_APK" = "true" ] && [ "$ALLOW_NEW_KEYSTORE" != "true" ]; then
+              echo "::error::No signing keystore found (ANDROID_KEYSTORE_BASE64 secret is unset and cache missed), but a previous APK release ($PREV_TAG) already exists!"
+              echo "::error::Aborting instead of generating a new random keystore, which would change the SHA-256 certificate fingerprint and force users to uninstall the app."
+              echo "::error::Fix: Add your original keystore to GitHub repo Settings → Secrets and variables → Actions → ANDROID_KEYSTORE_BASE64 (plus ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD if custom). Only run with allow_new_keystore=true if the old keystore is permanently lost."
+              exit 1
+            fi
+
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
               -storepass android \
               -alias androiddebugkey \
               -keypass android \
@@ -188,16 +270,91 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Expense Tracker,O=Expense Tracker,C=IN"
-            echo "Generated persistent signing keystore (cached across future builds)."
-            echo "::warning::For permanent multi-month in-place updates, add ANDROID_KEYSTORE_BASE64 secret in GitHub repo settings so signing keys never expire from cache."
-          else
-            echo "Reusing cached persistent signing keystore for in-place APK updates."
+            GENERATED="true"
+            echo "Generated new signing keystore (first APK release or allow_new_keystore=true)."
+            echo "::warning::Add ANDROID_KEYSTORE_BASE64 secret in GitHub repo settings right away so this SHA-256 fingerprint stays locked permanently."
           fi
 
           STORE_PASS="${ANDROID_KEYSTORE_PASSWORD:-android}"
-          KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | grep -E "SHA256:|Alias name:|Valid from:" || true
+          KEY_PASS="${ANDROID_KEY_PASSWORD:-$STORE_PASS}"
+          KEY_ALIAS="${ANDROID_KEY_ALIAS:-}"
 
+          if [ -z "$KEY_ALIAS" ]; then
+            if keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -alias androiddebugkey > /dev/null 2>&1; then
+              KEY_ALIAS="androiddebugkey"
+            else
+              DETECTED_ALIAS=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" | awk -F': ' '/^Alias name:/{a=$2} /^Entry type:.*PrivateKeyEntry/{print a; exit}')
+              if [ -n "$DETECTED_ALIAS" ]; then
+                KEY_ALIAS="$DETECTED_ALIAS"
+                echo "Auto-detected signing key alias: $KEY_ALIAS"
+              else
+                echo "::error::Could not detect a PrivateKeyEntry alias in keystore. Check ANDROID_KEYSTORE_PASSWORD and set ANDROID_KEY_ALIAS explicitly."
+                exit 1
+              fi
+            fi
+          fi
+
+          KEYTOOL_OUT=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" 2>&1) || {
+            echo "::error::Failed to read alias '$KEY_ALIAS' from keystore. Verify ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS."
+            echo "$KEYTOOL_OUT"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" || true
+            exit 1
+          }
+
+          KEYSTORE_SHA256=$(printf '%s\n' "$KEYTOOL_OUT" | awk '/SHA256:/{print $2; exit}' | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+          if [ -z "$KEYSTORE_SHA256" ]; then
+            echo "::error::Could not extract SHA-256 certificate fingerprint from keystore."
+            exit 1
+          fi
+          echo "Keystore alias: $KEY_ALIAS"
+          echo "Keystore SHA-256 fingerprint: $KEYSTORE_SHA256"
+
+          EXPECTED_SHA_RAW="${ANDROID_CERT_SHA256_SECRET:-${ANDROID_CERT_SHA256_VAR:-}}"
+          if [ -z "$EXPECTED_SHA_RAW" ] && [ "$ALLOW_NEW_KEYSTORE" != "true" ] && [ -n "$PREV_CERT_SHA256" ]; then
+            EXPECTED_SHA_RAW="$PREV_CERT_SHA256"
+          fi
+
+          NORMALIZE_SHA() {
+            printf '%s' "$1" | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]'
+          }
+          KEYSTORE_SHA_NORM=$(NORMALIZE_SHA "$KEYSTORE_SHA256")
+          EXPECTED_SHA_NORM=$(NORMALIZE_SHA "$EXPECTED_SHA_RAW")
+
+          if [ -n "$EXPECTED_SHA_NORM" ] && [ "$KEYSTORE_SHA_NORM" != "$EXPECTED_SHA_NORM" ]; then
+            echo "::error::SHA-256 certificate fingerprint mismatch! Expected $EXPECTED_SHA_RAW but keystore has $KEYSTORE_SHA256."
+            echo "::error::Aborting build so users are not forced to uninstall the existing app."
+            exit 1
+          fi
+
+          echo "generated=$GENERATED" >> "$GITHUB_OUTPUT"
+          echo "keystore_sha256=$KEYSTORE_SHA256" >> "$GITHUB_OUTPUT"
+          echo "expected_sha256=$EXPECTED_SHA_NORM" >> "$GITHUB_OUTPUT"
+          echo "prev_tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
+          {
+            echo "ANDROID_SIGNING_STORE_FILE=$KEYSTORE_PATH"
+            echo "ANDROID_SIGNING_STORE_PASS=$STORE_PASS"
+            echo "ANDROID_SIGNING_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_SIGNING_KEY_PASS=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Save newly generated signing keystore to cache
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.build_apk) && steps.keystore_setup.outputs.generated == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nex-android-signing-keystore-v1
+
+      - name: Build Android APK with Capacitor
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
+        env:
+          RELEASE_VERSION: ${{ steps.release_meta.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.release_meta.outputs.version_code }}
+          EXPECTED_SHA_NORM: ${{ steps.keystore_setup.outputs.expected_sha256 }}
+          KEYSTORE_SHA256: ${{ steps.keystore_setup.outputs.keystore_sha256 }}
+          ALLOW_NEW_KEYSTORE: ${{ inputs.allow_new_keystore }}
+          PREV_TAG: ${{ steps.keystore_setup.outputs.prev_tag }}
+        run: |
+          set -euo pipefail
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
             cat << 'EOF' > capacitor.config.json
@@ -235,30 +392,96 @@ jobs:
             }
           '
 
-          # Keep versionCode strictly increasing and versionName synced for in-place updates
+          # Enforce persistent Gradle signingConfig + strictly increasing versionCode/versionName
           node -e '
             const fs = require("fs");
             const p = "android/app/build.gradle";
-            if (fs.existsSync(p)) {
-              let g = fs.readFileSync(p, "utf8");
-              g = g.replace(/versionCode\s+\d+/, `versionCode ${process.env.RELEASE_VERSION_CODE}`);
-              g = g.replace(/versionName\s+"[^"]*"/, `versionName "${process.env.RELEASE_VERSION}"`);
-              fs.writeFileSync(p, g);
+            if (!fs.existsSync(p)) {
+              throw new Error("android/app/build.gradle not found");
             }
+            let g = fs.readFileSync(p, "utf8");
+            g = g.replace(/versionCode\s+\d+/, `versionCode ${process.env.RELEASE_VERSION_CODE}`);
+            g = g.replace(/versionName\s+"[^"]*"/, `versionName "${process.env.RELEASE_VERSION}"`);
+
+            if (!g.includes("signingConfigs.persistent")) {
+              const signingBlock = [
+                "",
+                "    signingConfigs {",
+                "        persistent {",
+                "            storeFile file(System.getenv(\"ANDROID_SIGNING_STORE_FILE\"))",
+                "            storePassword System.getenv(\"ANDROID_SIGNING_STORE_PASS\")",
+                "            keyAlias System.getenv(\"ANDROID_SIGNING_KEY_ALIAS\")",
+                "            keyPassword System.getenv(\"ANDROID_SIGNING_KEY_PASS\")",
+                "            enableV1Signing true",
+                "            enableV2Signing true",
+                "        }",
+                "    }",
+                ""
+              ].join("\n");
+              if (!/(\r?\n)[ \t]*buildTypes[ \t]*\{/.test(g)) {
+                throw new Error("Could not find buildTypes block in android/app/build.gradle");
+              }
+              g = g.replace(/(\r?\n)([ \t]*buildTypes[ \t]*\{)/, `${signingBlock}$1$2\n        debug {\n            signingConfig signingConfigs.persistent\n        }`);
+              g = g.replace(/(buildTypes[\s\S]*?release[ \t]*\{)/, `$1\n            signingConfig signingConfigs.persistent`);
+            }
+            fs.writeFileSync(p, g);
           '
-          grep -E "applicationId|versionCode|versionName" android/app/build.gradle || true
+          grep -E "applicationId|versionCode|versionName|signingConfig" android/app/build.gradle || true
 
           if [ -d assets ]; then
             npx capacitor-assets generate --android --iconBackgroundColor '#0D080B' --splashBackgroundColor '#0D080B'
           fi
           npx cap sync android
-          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../Expense-Tracker.apk
+          cd ..
+
+          # Verify the ACTUAL signed APK certificate SHA-256 fingerprint using apksigner
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            VERIFY_OUT=$("$APKSIGNER" verify --print-certs Expense-Tracker.apk)
+            echo "$VERIFY_OUT"
+            APK_SHA_HEX=$(printf '%s\n' "$VERIFY_OUT" | awk '/SHA-256 digest:/{print $NF; exit}' | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')
+          else
+            VERIFY_OUT=$(keytool -printcert -jarfile Expense-Tracker.apk || true)
+            echo "$VERIFY_OUT"
+            APK_SHA_HEX=$(printf '%s\n' "$VERIFY_OUT" | awk '/SHA256:/{print $2; exit}' | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')
+          fi
+
+          if [ -z "$APK_SHA_HEX" ]; then
+            echo "::error::Failed to verify SHA-256 certificate fingerprint on Expense-Tracker.apk."
+            exit 1
+          fi
+
+          FORMATTED_APK_SHA=$(printf '%s' "$APK_SHA_HEX" | sed 's/../&:/g;s/:$//')
+          KEYSTORE_SHA_NORM=$(printf '%s' "$KEYSTORE_SHA256" | tr -cd '[:xdigit:]' | tr '[:lower:]' '[:upper:]')
+
+          if [ "$APK_SHA_HEX" != "$KEYSTORE_SHA_NORM" ]; then
+            echo "::error::Final APK SHA-256 ($FORMATTED_APK_SHA) does NOT match expected keystore SHA-256 ($KEYSTORE_SHA256)!"
+            exit 1
+          fi
+
+          if [ -n "$EXPECTED_SHA_NORM" ] && [ "$APK_SHA_HEX" != "$EXPECTED_SHA_NORM" ]; then
+            echo "::error::Final APK SHA-256 ($FORMATTED_APK_SHA) differs from locked fingerprint ($EXPECTED_SHA_NORM)!"
+            exit 1
+          fi
+
+          printf '%s\n' "$FORMATTED_APK_SHA" > cert-sha256.txt
+          echo "Verified Expense-Tracker.apk SHA-256 fingerprint: $FORMATTED_APK_SHA"
+          {
+            echo "### Android APK Signing Verification"
+            echo "- **Application ID**: \`com.nex.app\`"
+            echo "- **Version**: \`${RELEASE_VERSION}\` (versionCode \`${RELEASE_VERSION_CODE}\`)"
+            echo "- **SHA-256 Certificate Fingerprint**: \`${FORMATTED_APK_SHA}\`"
+            if [ -n "$PREV_TAG" ] && [ "$ALLOW_NEW_KEYSTORE" != "true" ]; then
+              echo "- **Previous release checked**: \`${PREV_TAG}\` (signature lock verified)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -273,5 +496,6 @@ jobs:
           files: |
             nex-web-dist.zip
             Expense-Tracker.apk
+            cert-sha256.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
